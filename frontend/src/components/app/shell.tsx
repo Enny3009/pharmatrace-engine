@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/menus";
 import { Skeleton } from "@/components/ui/table";
 import { api, unwrap } from "@/lib/api/client";
-import { useMe, useSignOut } from "@/lib/auth";
+import { useHydrated, useMe, useSignOut } from "@/lib/auth";
 import { ago, cn, humanize } from "@/lib/utils";
 
 function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
@@ -31,9 +31,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-4">
       <Link href="/dashboard" className="flex items-center gap-2 px-2" onClick={onNavigate}>
-        <span className="grid size-8 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
-          PT
-        </span>
+        <span className="grid size-8 place-items-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">PT</span>
         <span className="text-[15px] font-semibold tracking-tight text-white">PharmaTrace</span>
       </Link>
       {NAV.map((group) => {
@@ -120,9 +118,7 @@ function NotificationBell() {
             <Link href="/notifications" className="flex flex-col items-start gap-0.5">
               <span className="flex w-full items-center justify-between gap-2">
                 <span className="line-clamp-1 font-medium">{n.title}</span>
-                <Badge tone={n.severity === "CRITICAL" || n.severity === "HIGH" ? "danger" : "neutral"}>
-                  {humanize(n.severity)}
-                </Badge>
+                <Badge tone={n.severity === "CRITICAL" || n.severity === "HIGH" ? "danger" : "neutral"}>{humanize(n.severity)}</Badge>
               </span>
               <span className="line-clamp-2 text-xs text-muted-foreground">{n.message}</span>
               <span className="text-[11px] text-muted-foreground">{ago(n.created_at)}</span>
@@ -141,7 +137,9 @@ function NotificationBell() {
 }
 
 function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const hydrated = useHydrated();
+  const { theme: saved, setTheme } = useTheme();
+  const theme = hydrated ? saved : undefined;
   const next = theme === "light" ? "dark" : theme === "dark" ? "system" : "light";
   const Icon = theme === "light" ? Sun : theme === "dark" ? Moon : Monitor;
   return (
@@ -194,7 +192,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-card focus:px-3 focus:py-2"
+      >
         Skip to content
       </a>
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 bg-sidebar lg:block">
@@ -229,15 +230,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function PageHeader({
-  title,
-  description,
-  actions,
-}: {
-  title: string;
-  description?: React.ReactNode;
-  actions?: React.ReactNode;
-}) {
+export function PageHeader({ title, description, actions }: { title: string; description?: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>

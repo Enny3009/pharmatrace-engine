@@ -133,9 +133,7 @@ function ApprovalDialog({ approval, onClose }: { approval: Approval | null; onCl
             </DialogHeader>
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <StatusBadge status={approval.status} />
-              <span className="font-mono text-xs text-muted-foreground">
-                {approval.reference_type} {shortId(approval.reference_id)}
-              </span>
+              <span className="text-sm text-muted-foreground">{approval.reference_label ?? shortId(approval.reference_id)}</span>
               {href && (
                 <Link href={href} className="inline-flex items-center gap-1 text-primary hover:underline">
                   Open record <ExternalLink className="size-3.5" />
@@ -258,7 +256,7 @@ function ApprovalsView() {
 
   return (
     <>
-      <PageHeader title="Approvals" description="Unified queue for purchase orders, stock transfers and inventory adjustments." />
+      <PageHeader title="Approvals" description="Purchase orders, stock transfers and stock count adjustments waiting for a decision." />
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <Tabs value={f.view} onValueChange={(v) => set({ view: v })}>
@@ -312,7 +310,7 @@ function ApprovalsView() {
                   {list.data.items.map((a) => (
                     <TR key={a.id} className="cursor-pointer" onClick={() => setOpen(a)}>
                       <TD className="font-medium">{humanize(a.request_type)}</TD>
-                      <TD className="font-mono text-xs">{shortId(a.reference_id)}</TD>
+                      <TD className="whitespace-nowrap text-sm">{a.reference_label ?? shortId(a.reference_id)}</TD>
                       <TD>{userName(a.requested_by)}</TD>
                       <TD title={dateTime(a.requested_at)}>{ago(a.requested_at)}</TD>
                       <TD>

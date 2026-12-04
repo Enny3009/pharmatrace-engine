@@ -94,7 +94,7 @@ export function SearchInput({
 }
 
 /** A filter dropdown with a sensible width that doesn't collapse in narrow windows. */
-export const FilterSelect = React.forwardRef<HTMLSelectElement, React.ComponentProps<typeof Select>>(
-  ({ className, ...props }, ref) => <Select ref={ref} className={cn("w-full sm:w-auto sm:min-w-44", className)} {...props} />,
-);
+export const FilterSelect = React.forwardRef<HTMLSelectElement, React.ComponentProps<typeof Select>>(({ className, ...props }, ref) => (
+  <Select ref={ref} className={cn("w-[calc(50%-0.25rem)] min-w-0 sm:w-auto sm:min-w-44", className)} {...props} />
+));
 FilterSelect.displayName = "FilterSelect";

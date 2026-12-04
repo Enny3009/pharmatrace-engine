@@ -16,8 +16,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { api, unwrap } from "@/lib/api/client";
 import { useCan, useMe } from "@/lib/auth";
-import { clean, useLabels, useUrlState, useUsers } from "@/lib/hooks";
+import { clean, useBatchesById, useLabels, useUrlState, useUsers } from "@/lib/hooks";
 import { cn, dateTime, humanize, qty, shortId } from "@/lib/utils";
+import { ProductCell } from "@/components/app/product-cell";
 
 const DEFAULTS = { tab: "transfers", page: "1", status: "", highlight: "" };
 type Pending =
@@ -47,7 +48,7 @@ function TransfersTable({
 }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
-  const { productLabel, locationLabel } = useLabels();
+  const { product, locationLabel } = useLabels();
   const userName = useUserName();
   const canTransfer = useCan("inventory.transfer");
   const canApprove = useCan("inventory.transfer.approve");
@@ -61,6 +62,7 @@ function TransfersTable({
         }),
       ),
   });
+  const batchNumbers = useBatchesById(list.data?.items.map((t) => t.batch_id) ?? []);
   const step = useMutation({
     mutationFn: ({ id, to }: { id: string; to: "start" | "complete" }) =>
       to === "start"
@@ -91,7 +93,7 @@ function TransfersTable({
       <Table>
         <THead>
           <TR>
-            <TH>Product / batch</TH>
+            <TH>Product and batch</TH>
             <TH>From → to</TH>
             <TH className="text-right">Qty</TH>
             <TH>Requested</TH>
@@ -104,17 +106,19 @@ function TransfersTable({
             const mine = t.requested_by === me?.id;
             return (
               <TR key={t.id} className={cn(highlight === t.id && "bg-primary/5")}>
-                <TD className="max-w-60">
-                  <span className="block truncate">{productLabel(t.product_id)}</span>
-                  <Link href={`/batches/${t.batch_id}`} className="font-mono text-xs text-primary hover:underline">
-                    batch {shortId(t.batch_id)}
-                  </Link>
+                <TD>
+                  <ProductCell {...product(t.product_id)}>
+                    <Link href={`/batches/${t.batch_id}`} className="mt-0.5 inline-block font-mono text-xs text-primary hover:underline">
+                      Batch {batchNumbers.data?.[t.batch_id]?.batch_number ?? shortId(t.batch_id)}
+                    </Link>
+                  </ProductCell>
                 </TD>
                 <TD className="font-mono text-xs whitespace-nowrap">
-                  {locationLabel(t.source_location_id)} → {locationLabel(t.destination_location_id)}
+                  <span className="block">{locationLabel(t.source_location_id)}</span>
+                  <span className="block text-muted-foreground">→ {locationLabel(t.destination_location_id)}</span>
                 </TD>
                 <TD className="text-right tabular">{qty(t.quantity)}</TD>
-                <TD className="text-sm">
+                <TD className="whitespace-nowrap text-sm">
                   {userName(t.requested_by)}
                   <span className="block text-xs text-muted-foreground">{dateTime(t.created_at)}</span>
                 </TD>
@@ -363,7 +367,7 @@ function TransfersView() {
     <>
       <PageHeader
         title="Transfers & counts"
-        description="Inter-location stock transfers and cycle-count adjustments, both under four-eyes approval."
+        description="Stock moves between locations and corrections from stock counts. Each needs approval from a second person."
       />
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">

@@ -2896,6 +2896,8 @@ export interface components {
              * Format: uuid
              */
             reference_id: string;
+            /** Reference Label */
+            reference_label?: string | null;
             /** Status */
             status: string;
             /** Comments */

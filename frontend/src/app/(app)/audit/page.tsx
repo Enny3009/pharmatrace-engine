@@ -182,7 +182,7 @@ function AuditView() {
     <>
       <PageHeader
         title="Audit trail"
-        description="Append-only, SHA-256 hash-chained record of every change (21 CFR Part 11 §11.10(e)). Entries cannot be edited or deleted."
+        description="A tamper-evident record of every change, kept as required by 21 CFR Part 11. Entries cannot be edited or deleted."
         actions={
           <Can perm="audit.verify">
             <VerifyButton />

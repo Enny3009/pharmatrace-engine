@@ -31,6 +31,7 @@ class ApprovalRequestRead(BaseModel):
     request_type: str
     reference_type: str
     reference_id: uuid.UUID
+    reference_label: str | None = None
     status: str
     comments: str | None
     requested_by: uuid.UUID

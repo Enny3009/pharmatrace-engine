@@ -1,7 +1,19 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRightLeft, Boxes, History, MoreHorizontal, PackageMinus, Route, Scale, Trash2 } from "lucide-react";
+import {
+  ArrowRightLeft,
+  Boxes,
+  FlaskConical,
+  History,
+  MoreHorizontal,
+  PackageCheck,
+  PackageMinus,
+  Route,
+  Scale,
+  Trash2,
+  TrendingDown,
+} from "lucide-react";
 import { Suspense, useMemo, useState } from "react";
 
 import { KpiCard } from "@/components/app/kpi";
@@ -20,6 +32,7 @@ import { clean, useLabels, useProducts, useUrlState, useWarehouses } from "@/lib
 import { date, daysUntil, humanize, qty } from "@/lib/utils";
 
 import { CountDialog, IssueDialog, MovementsDialog, TransferDialog, WriteOffDialog } from "./stock-dialogs";
+import { ProductCell } from "@/components/app/product-cell";
 
 type Inventory = Schemas["InventoryRead"];
 type Action = "issue" | "count" | "writeoff" | "history" | "transfer";
@@ -129,7 +142,7 @@ function InventoryView() {
   const [filters, setFilters, { isFiltered, reset }] = useUrlState(DEFAULTS);
   const warehouses = useWarehouses();
   const products = useProducts();
-  const { productLabel, locationLabel } = useLabels();
+  const { productLabel, product, locationLabel } = useLabels();
   const [active, setActive] = useState<{
     action: Action;
     row: Inventory;
@@ -182,32 +195,34 @@ function InventoryView() {
     <>
       <PageHeader
         title="Inventory"
-        description="Stock by batch and storage location. Every change is a ledger movement with an audit entry."
+        description="Stock by batch and storage location. Every change is recorded as a stock movement in the audit trail."
         actions={<FefoTool />}
       />
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <KpiCard label="On hand" value={qty(s?.total_units_on_hand, 0)} icon={Boxes} tone="brand" loading={summary.isLoading} />
+        <KpiCard label="Units on hand" value={qty(s?.total_units_on_hand, 0)} icon={Boxes} tone="brand" loading={summary.isLoading} />
         <KpiCard
-          label="Available"
+          label="Available to use"
           value={qty(s?.total_units_available, 0)}
-          icon={PackageMinus}
+          icon={PackageCheck}
           tone="success"
+          hint="QC approved, in date, not reserved"
           loading={summary.isLoading}
         />
         <KpiCard
-          label="Quarantined units"
+          label="Units in quarantine"
           value={qty(s?.total_units_quarantined, 0)}
-          icon={Trash2}
-          tone="danger"
+          icon={FlaskConical}
+          tone={Number(s?.total_units_quarantined) ? "warning" : "neutral"}
+          href="/inventory?batch_status=QUARANTINED"
           loading={summary.isLoading}
         />
         <KpiCard
-          label="Low-stock products"
+          label="Products at or below reorder level"
           value={s?.low_stock_products}
-          icon={Scale}
-          tone={s?.low_stock_products ? "warning" : "success"}
-          hint={`${s?.expiring_batches_30_days ?? "-"} batches expire within 30 days`}
+          icon={TrendingDown}
+          tone={s?.low_stock_products ? "warning" : "neutral"}
+          href="/inventory?low_stock=true"
           loading={summary.isLoading}
         />
       </div>
@@ -285,7 +300,9 @@ function InventoryView() {
                     const days = b ? daysUntil(b.expiry_date) : null;
                     return (
                       <TR key={r.id}>
-                        <TD className="max-w-56 truncate font-medium">{productLabel(r.product_id)}</TD>
+                        <TD>
+                          <ProductCell {...product(r.product_id)} />
+                        </TD>
                         <TD>
                           <span className="font-mono text-xs">{b?.batch_number ?? "…"}</span>
                           {b && (

@@ -106,11 +106,22 @@ async def inventory_summary(
         await db.execute(
             select(
                 func.coalesce(func.sum(Inventory.quantity_on_hand), 0),
-                func.coalesce(func.sum(Inventory.quantity_available), 0),
                 func.coalesce(func.sum(Inventory.quantity_quarantined), 0),
             ).where(Inventory.organization_id == org)
         )
     ).one()
+    # Usable stock: released for use (QC approved), not expired and not reserved.
+    usable = (
+        await db.execute(
+            select(func.coalesce(func.sum(Inventory.quantity_available), 0))
+            .join(Batch, Batch.id == Inventory.batch_id)
+            .where(
+                Inventory.organization_id == org,
+                Batch.quality_status == "APPROVED",
+                Batch.expiry_date > today,
+            )
+        )
+    ).scalar_one()
     products = (
         await db.execute(
             select(func.count())
@@ -166,8 +177,8 @@ async def inventory_summary(
     return InventorySummary(
         total_products=products,
         total_units_on_hand=Decimal(totals[0]),
-        total_units_available=Decimal(totals[1]),
-        total_units_quarantined=Decimal(totals[2]),
+        total_units_available=Decimal(usable),
+        total_units_quarantined=Decimal(totals[1]),
         low_stock_products=low,
         expired_batches=expired,
         expiring_batches_30_days=expiring,

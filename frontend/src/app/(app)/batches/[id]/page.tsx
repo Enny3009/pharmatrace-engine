@@ -22,10 +22,7 @@ import { date, dateTime, daysUntil, humanize, qty, shortId } from "@/lib/utils";
 
 type SignedAction = "release" | "quarantine" | "lift" | "recall" | "reject";
 
-const ACTIONS: Record<
-  SignedAction,
-  { title: string; description: string; meanings: string[]; confirm: string; destructive?: boolean }
-> = {
+const ACTIONS: Record<SignedAction, { title: string; description: string; meanings: string[]; confirm: string; destructive?: boolean }> = {
   release: {
     title: "Final batch release",
     description: "Releases the batch for use. You cannot release a batch you received or inspected (separation of duties).",
@@ -70,6 +67,20 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+const MOVEMENT_LABELS: Record<string, string> = {
+  RECEIPT: "Received",
+  ISSUE: "Issued",
+  TRANSFER: "Transferred",
+  ADJUSTMENT: "Count adjustments",
+  RETURN: "Returned",
+  DAMAGE: "Damaged",
+  EXPIRY: "Expired",
+  QUARANTINE: "Put in quarantine",
+  RELEASE: "Released from quarantine",
+  RECALL: "Recalled",
+  WRITE_OFF: "Written off",
+}
+
 export default function BatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const qc = useQueryClient();
@@ -89,7 +100,12 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
   });
   const temperature = useQuery({
     queryKey: ["batches", id, "temperature"],
-    queryFn: () => unwrap(api.GET("/api/v1/batches/{id}/temperature", { params: { path: { id }, query: { limit: 100, sort_by: "recorded_at", sort_order: "desc" } } })),
+    queryFn: () =>
+      unwrap(
+        api.GET("/api/v1/batches/{id}/temperature", {
+          params: { path: { id }, query: { limit: 100, sort_by: "recorded_at", sort_order: "desc" } },
+        }),
+      ),
   });
   const certificate = useQuery({
     queryKey: ["certificates", id],
@@ -153,7 +169,7 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
       </Link>
       <PageHeader
         title={b ? `Batch ${b.batch_number}` : "Batch"}
-        description={b ? `${productLabel(b.product_id)} · lot ${b.lot_number}` : undefined}
+        description={b ? `${productLabel(b.product_id)} · Lot number ${b.lot_number}` : undefined}
         actions={
           b && (
             <>
@@ -202,11 +218,13 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
               <Row label="Release">
                 <StatusBadge status={b.release_status} />
               </Row>
-              {b.status_reason && <Row label="Last reason">{b.status_reason}</Row>}
+              {b.status_reason && <Row label="Latest note">{b.status_reason}</Row>}
               <Row label="Manufactured">{date(b.manufacturing_date)}</Row>
               <Row label="Expires">
                 {date(b.expiry_date)}{" "}
-                <span className={days <= 30 ? "text-destructive" : "text-muted-foreground"}>({days < 0 ? "expired" : `${days} d`})</span>
+                <span className={days <= 30 ? "text-destructive" : "text-muted-foreground"}>
+                  ({days < 0 ? "expired" : days === 0 ? "today" : `in ${days} ${days === 1 ? "day" : "days"}`})
+                </span>
               </Row>
             </CardContent>
           </Card>
@@ -224,12 +242,16 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
               <Row label="Held in quarantine">
                 <span className="tabular">{qty(b.quantity_quarantined)}</span>
               </Row>
-              {g &&
-                Object.entries(g.movement_summary).map(([k, v]) => (
-                  <Row key={k} label={`Σ ${humanize(k)}`}>
-                    <span className="tabular">{qty(v)}</span>
-                  </Row>
-                ))}
+              {g && Object.keys(g.movement_summary).length > 0 && (
+                <>
+                  <p className="mt-3 border-t pt-3 text-xs font-medium text-muted-foreground">Stock movements to date</p>
+                  {Object.entries(g.movement_summary).map(([k, v]) => (
+                    <Row key={k} label={MOVEMENT_LABELS[k] ?? humanize(k)}>
+                      <span className="tabular">{qty(v)}</span>
+                    </Row>
+                  ))}
+                </>
+              )}
             </CardContent>
           </Card>
           <Card>
@@ -240,18 +262,18 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
               {certificate.data?.available ? (
                 <>
                   <Row label="Stored">
-                    {certificate.data.issued ? <Badge tone="success">issued</Badge> : <Badge tone="warning">generating…</Badge>}
+                    {certificate.data.issued ? <Badge tone="success">Issued</Badge> : <Badge tone="warning">Being generated…</Badge>}
                   </Row>
-                  <Row label="WORM lock">
-                    {certificate.data.worm_protected ? `until ${date(certificate.data.retain_until)}` : "-"}
+                  <Row label="Locked against changes">
+                    {certificate.data.worm_protected ? `Until ${date(certificate.data.retain_until)}` : "No"}
                   </Row>
                   {certificate.data.file_sha256 && (
-                    <p className="break-all font-mono text-[11px] text-muted-foreground">sha256 {certificate.data.file_sha256}</p>
+                    <p className="break-all font-mono text-[11px] text-muted-foreground">
+                      <span className="font-sans">File fingerprint (SHA-256): </span>
+                      {certificate.data.file_sha256}
+                    </p>
                   )}
-                  <Button
-                    variant="outline"
-                    onClick={() => openPdf(`/api/v1/certificates/${id}/download`).catch(toastError)}
-                  >
+                  <Button variant="outline" onClick={() => openPdf(`/api/v1/certificates/${id}/download`).catch(toastError)}>
                     <FileDown /> Open certificate (PDF)
                   </Button>
                 </>
@@ -276,14 +298,19 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
               <CardTitle>Origin</CardTitle>
             </CardHeader>
             <CardContent className="text-sm">
-              <Row label="Supplier">{g?.supplier ? `${g.supplier.code} · ${g.supplier.name}` : "-"}</Row>
+              <Row label="Supplier">{g?.supplier ? String(g.supplier.name) : "-"}</Row>
               {(g?.receipts ?? []).map((r) => (
-                <Row key={String(r.receipt_id)} label={`Receipt ${r.receipt_number}`}>
-                  PO {String(r.purchase_order)} · {qty(r.quantity_accepted as string)} accepted · {dateTime(r.received_at as string)}
+                <Row key={String(r.receipt_id)} label="Delivery">
+                  <span className="block font-mono text-xs">
+                    {String(r.receipt_number)} · {String(r.purchase_order)}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {qty(r.quantity_accepted as string)} accepted · {dateTime(r.received_at as string)}
+                  </span>
                 </Row>
               ))}
               {(g?.inspections ?? []).map((i) => (
-                <Row key={String(i.id)} label="Inspection">
+                <Row key={String(i.id)} label="QA inspection">
                   <StatusBadge status={String(i.result)} /> {dateTime(i.inspected_at as string | null)}
                 </Row>
               ))}
@@ -343,7 +370,11 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
                   </TBody>
                 </Table>
               ) : (
-                <EmptyState title="No excursions" description="This batch has never been exposed to an out-of-range temperature." icon={ShieldOff} />
+                <EmptyState
+                  title="No excursions"
+                  description="This batch has never been exposed to an out-of-range temperature."
+                  icon={ShieldOff}
+                />
               )}
             </CardContent>
           </Card>

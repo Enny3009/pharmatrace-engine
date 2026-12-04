@@ -57,6 +57,32 @@ const DEFAULTS = {
   incident_type: "",
 };
 
+const SETTING_LABELS: Record<string, string> = {
+  tolerance_minutes: "Out of range for (minutes)",
+  critical_delta_c: "Critical if outside by (°C)",
+  warning_days: "Warn before expiry (days)",
+  max_units_without_approval: "Units allowed without approval",
+  require_status: "Supplier must be",
+  use_product_reorder_level: "Uses product reorder level",
+  statuses: "Applies to",
+};
+
+/** A rule's settings as readable label/value pairs instead of raw JSON. */
+function ruleSettings(config: Record<string, unknown> | null | undefined): [string, string][] {
+  return Object.entries(config ?? {}).map(([k, v]) => {
+    const value = Array.isArray(v)
+      ? v.map((x) => (typeof x === "string" ? humanize(x) : String(x))).join(", ")
+      : typeof v === "boolean"
+        ? v
+          ? "Yes"
+          : "No"
+        : typeof v === "string"
+          ? humanize(v)
+          : String(v);
+    return [SETTING_LABELS[k] ?? humanize(k), value];
+  });
+}
+
 function useUserName() {
   const users = useUsers();
   return {
@@ -615,7 +641,7 @@ function RulesTab() {
             }),
           ),
     onSuccess: (r) => {
-      toast.success(`${r.name} ${r.enabled ? "enabled" : "disabled"}`);
+      toast.success(`${r.name} turned ${r.enabled ? "on" : "off"}`);
       void qc.invalidateQueries({ queryKey: ["rules"] });
     },
   });
@@ -667,13 +693,17 @@ function RulesTab() {
                   {r.description && <span className="block text-xs text-muted-foreground">{r.description}</span>}
                 </TD>
                 <TD className="text-sm">{humanize(r.rule_type)}</TD>
-                <TD className="max-w-64 truncate font-mono text-xs" title={JSON.stringify(r.configuration)}>
-                  {JSON.stringify(r.configuration)}
+                <TD className="max-w-72 text-xs">
+                  {ruleSettings(r.configuration).map(([k, v]) => (
+                    <span key={k} className="block">
+                      <span className="text-muted-foreground">{k}:</span> {v}
+                    </span>
+                  ))}
                 </TD>
                 <TD>
                   <StatusBadge status={r.severity} />
                 </TD>
-                <TD>{r.enabled ? <Badge tone="success">enabled</Badge> : <Badge>disabled</Badge>}</TD>
+                <TD>{r.enabled ? <Badge tone="success">On</Badge> : <Badge>Off</Badge>}</TD>
                 <TD className="whitespace-nowrap text-right">
                   {canManage && (
                     <>
@@ -705,7 +735,7 @@ function ComplianceView() {
     <>
       <PageHeader
         title="Compliance"
-        description="GxP incidents with assignment, CAPA resolution and closure, plus the automated rule set."
+        description="Quality incidents from report to corrective action (CAPA) and closure, and the rules that raise them automatically."
       />
       <Card>
         <CardHeader>

@@ -5,6 +5,7 @@ import { Eye, EyeOff } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
+import { countryOptions } from "@/lib/countries";
 
 const field =
   "flex w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs transition-colors placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-destructive";
@@ -19,12 +20,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
     const Icon = visible ? EyeOff : Eye;
     return (
       <div className="relative">
-        <input
-          ref={ref}
-          type={visible ? "text" : "password"}
-          className={cn(field, "h-9 py-1 pr-9", className)}
-          {...props}
-        />
+        <input ref={ref} type={visible ? "text" : "password"} className={cn(field, "h-9 py-1 pr-9", className)} {...props} />
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
@@ -97,3 +93,19 @@ export function Field({
     </div>
   );
 }
+
+/** Country picker that stores the two-letter ISO code but shows the country name. */
+export const CountrySelect = React.forwardRef<HTMLSelectElement, React.ComponentProps<typeof Select>>(({ children: _c, ...props }, ref) => {
+  const options = React.useMemo(() => countryOptions(), []);
+  return (
+    <Select ref={ref} {...props}>
+      <option value="">Not specified</option>
+      {options.map((o) => (
+        <option key={o.code} value={o.code}>
+          {o.name}
+        </option>
+      ))}
+    </Select>
+  );
+});
+CountrySelect.displayName = "CountrySelect";

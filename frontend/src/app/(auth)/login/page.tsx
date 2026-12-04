@@ -54,11 +54,8 @@ function LoginForm() {
         <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">Your session ended. Please sign in again.</p>
       )}
       {params.get("reset") && (
-        <p className="rounded-md border border-success/40 bg-success/10 px-3 py-2 text-sm">Password updated. Sign in with your new password.</p>
-      )}
-      {error && (
-        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
+        <p className="rounded-md border border-success/40 bg-success/10 px-3 py-2 text-sm">
+          Password updated. Sign in with your new password.
         </p>
       )}
       <Field label="Work email" htmlFor="email" error={errors.email?.message}>
@@ -72,6 +69,11 @@ function LoginForm() {
           Forgot password?
         </Link>
       </div>
+      {error && (
+        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <Button type="submit" loading={isSubmitting} className="w-full">
         Sign in
       </Button>
@@ -84,15 +86,15 @@ export default function LoginPage() {
     <div className="grid gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Access your organization&apos;s operations console.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Use your work email to sign in to your organization.</p>
       </div>
       <Suspense>
         <LoginForm />
       </Suspense>
       <p className="text-center text-sm text-muted-foreground">
-        New organization?{" "}
+        New to PharmaTrace?{" "}
         <Link href="/register" className="text-primary hover:underline">
-          Register your site
+          Create an organization account
         </Link>
       </p>
     </div>

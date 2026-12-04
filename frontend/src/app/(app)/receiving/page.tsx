@@ -43,7 +43,7 @@ function ReceivingView() {
     <>
       <PageHeader
         title="Receiving"
-        description="Goods receipts logged against approved purchase orders. Receive from a PO's page; QA inspects and accepts here."
+        description="Deliveries received against approved purchase orders. Record a delivery from its purchase order; QA inspects and accepts it here."
       />
       <Card>
         <CardHeader>

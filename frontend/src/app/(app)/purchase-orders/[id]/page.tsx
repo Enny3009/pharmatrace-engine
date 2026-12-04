@@ -19,6 +19,7 @@ import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { useCan, useMe } from "@/lib/auth";
 import { useLabels, useLocationOptions, useProducts, useSuppliers, useWarehouses } from "@/lib/hooks";
 import { date, dateTime, humanize, money, qty } from "@/lib/utils";
+import { ProductCell } from "@/components/app/product-cell";
 
 type PO = Schemas["PORead"];
 type Decision = "approve" | "reject" | "cancel" | "delete";
@@ -28,11 +29,14 @@ function ReceiveDialog({ po, open, onOpenChange }: { po: PO; open: boolean; onOp
   const qc = useQueryClient();
   const warehouses = useWarehouses();
   const locations = useLocationOptions();
-  const { productLabel } = useLabels();
+  const { product } = useLabels();
   const [warehouseId, setWarehouseId] = useState("");
   const [receiptNumber, setReceiptNumber] = useState("");
   const outstanding = useMemo(
-    () => po.items.map((i) => ({ ...i, open: Math.max(0, Number(i.ordered_quantity) - Number(i.received_quantity)) })).filter((i) => i.open > 0),
+    () =>
+      po.items
+        .map((i) => ({ ...i, open: Math.max(0, Number(i.ordered_quantity) - Number(i.received_quantity)) }))
+        .filter((i) => i.open > 0),
     [po.items],
   );
   const [rows, setRows] = useState<Record<string, { location: string; quantity: string }>>({});
@@ -114,7 +118,9 @@ function ReceiveDialog({ po, open, onOpenChange }: { po: PO; open: boolean; onOp
             <TBody>
               {outstanding.map((i) => (
                 <TR key={i.id}>
-                  <TD className="max-w-56 truncate">{productLabel(i.product_id)}</TD>
+                  <TD>
+                    <ProductCell {...product(i.product_id)} />
+                  </TD>
                   <TD className="text-right tabular">{qty(i.open)}</TD>
                   <TD>
                     <Select
@@ -187,8 +193,26 @@ function AddLine({ poId }: { poId: string }) {
           </option>
         ))}
       </Select>
-      <Input aria-label="Quantity" type="number" min="0.0001" step="any" placeholder="Qty" value={line.ordered_quantity} onChange={(e) => setLine({ ...line, ordered_quantity: e.target.value })} required />
-      <Input aria-label="Unit cost" type="number" min="0" step="0.0001" placeholder="Unit cost" value={line.unit_cost} onChange={(e) => setLine({ ...line, unit_cost: e.target.value })} required />
+      <Input
+        aria-label="Quantity"
+        type="number"
+        min="0.0001"
+        step="any"
+        placeholder="Qty"
+        value={line.ordered_quantity}
+        onChange={(e) => setLine({ ...line, ordered_quantity: e.target.value })}
+        required
+      />
+      <Input
+        aria-label="Unit cost"
+        type="number"
+        min="0"
+        step="0.0001"
+        placeholder="Unit cost"
+        value={line.unit_cost}
+        onChange={(e) => setLine({ ...line, unit_cost: e.target.value })}
+        required
+      />
       <Button type="submit" variant="outline" loading={add.isPending}>
         Add
       </Button>
@@ -201,7 +225,7 @@ export default function PurchaseOrderDetail({ params }: { params: Promise<{ id: 
   const router = useRouter();
   const qc = useQueryClient();
   const { data: me } = useMe();
-  const { productLabel } = useLabels();
+  const { product } = useLabels();
   const suppliers = useSuppliers();
   const canCreate = useCan("purchase_order.create");
   const canApprove = useCan("purchase_order.approve");
@@ -261,8 +285,8 @@ export default function PurchaseOrderDetail({ params }: { params: Promise<{ id: 
         <ArrowLeft className="size-4" /> Purchase orders
       </Link>
       <PageHeader
-        title={p ? `PO ${p.po_number}` : "Purchase order"}
-        description={supplier ? `${supplier.supplier_code} · ${supplier.name}` : undefined}
+        title={p ? `Purchase order ${p.po_number}` : "Purchase order"}
+        description={supplier ? `Supplier: ${supplier.name}` : undefined}
         actions={
           p && (
             <>
@@ -273,7 +297,11 @@ export default function PurchaseOrderDetail({ params }: { params: Promise<{ id: 
               )}
               {canApprove && s === "PENDING_APPROVAL" && (
                 <>
-                  <Button onClick={() => setDecision("approve")} disabled={!!isCreator} title={isCreator ? "You created this PO: another person must approve it" : undefined}>
+                  <Button
+                    onClick={() => setDecision("approve")}
+                    disabled={!!isCreator}
+                    title={isCreator ? "You created this PO: another person must approve it" : undefined}
+                  >
                     <Check /> Approve
                   </Button>
                   <Button variant="outline" onClick={() => setDecision("reject")} disabled={!!isCreator}>
@@ -324,7 +352,9 @@ export default function PurchaseOrderDetail({ params }: { params: Promise<{ id: 
                 <TBody>
                   {p.items.map((i) => (
                     <TR key={i.id}>
-                      <TD className="max-w-64 truncate">{productLabel(i.product_id)}</TD>
+                      <TD>
+                        <ProductCell {...product(i.product_id)} />
+                      </TD>
                       <TD className="text-right tabular">{qty(i.ordered_quantity)}</TD>
                       <TD className="text-right tabular">{qty(i.received_quantity)}</TD>
                       <TD className="text-right tabular">{money(i.unit_cost, p.currency)}</TD>
@@ -372,15 +402,13 @@ export default function PurchaseOrderDetail({ params }: { params: Promise<{ id: 
                 <span>Total</span>
                 <span className="tabular">{money(p.total, p.currency)}</span>
               </div>
-              {p.approved_at && (
-                <p className="text-xs text-muted-foreground">Approved {dateTime(p.approved_at)}</p>
-              )}
+              {p.approved_at && <p className="text-xs text-muted-foreground">Approved {dateTime(p.approved_at)}</p>}
               {p.notes && <p className="whitespace-pre-wrap border-t pt-2 text-muted-foreground">{p.notes}</p>}
             </CardContent>
           </Card>
           <Card className="lg:col-span-3">
             <CardHeader>
-              <CardTitle>Goods receipts</CardTitle>
+              <CardTitle>Deliveries received</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
               {receipts.data?.length ? (
@@ -435,7 +463,9 @@ export default function PurchaseOrderDetail({ params }: { params: Promise<{ id: 
         label={decision === "cancel" || decision === "delete" ? "Reason" : "Comments"}
         optional={decision === "approve"}
         destructive={decision !== "approve"}
-        confirmLabel={decision === "approve" ? "Approve" : decision === "reject" ? "Reject" : decision === "cancel" ? "Cancel PO" : "Delete"}
+        confirmLabel={
+          decision === "approve" ? "Approve" : decision === "reject" ? "Reject" : decision === "cancel" ? "Cancel PO" : "Delete"
+        }
         onConfirm={(t) => decide(decision!, t)}
       />
     </>

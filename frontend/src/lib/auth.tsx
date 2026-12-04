@@ -10,12 +10,29 @@ export type Me = Schemas["UserProfileRead"];
 
 export const meQueryKey = ["auth", "me"] as const;
 
+const noop = () => () => {};
+
+/**
+ * False while React is matching the server-rendered HTML, true afterwards. Anything that depends
+ * on browser-only state (the signed-in user, the saved theme) must render the server's version
+ * until then, or the page fails to hydrate.
+ */
+export function useHydrated(): boolean {
+  return React.useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
+}
+
 export function useMe() {
-  return useQuery({
+  const hydrated = useHydrated();
+  const query = useQuery({
     queryKey: meQueryKey,
     queryFn: () => unwrap(api.GET("/api/v1/auth/me")),
     staleTime: 60_000,
   });
+  return hydrated ? query : { ...query, data: undefined };
 }
 
 /**
@@ -29,7 +46,15 @@ export function useCan(...permissions: string[]): boolean {
   return permissions.every((p) => granted.has(p));
 }
 
-export function Can({ perm, children, fallback = null }: { perm: string | string[]; children: React.ReactNode; fallback?: React.ReactNode }) {
+export function Can({
+  perm,
+  children,
+  fallback = null,
+}: {
+  perm: string | string[];
+  children: React.ReactNode;
+  fallback?: React.ReactNode;
+}) {
   const allowed = useCan(...(Array.isArray(perm) ? perm : [perm]));
   return <>{allowed ? children : fallback}</>;
 }

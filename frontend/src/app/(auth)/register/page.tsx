@@ -69,7 +69,7 @@ export default function RegisterPage() {
   return (
     <div className="grid gap-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Register your organization</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Create an organization account</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Creates the tenant, its standard roles and your owner account.
         </p>

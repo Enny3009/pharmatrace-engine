@@ -67,8 +67,7 @@ type Scope = "active" | "all";
 export function useWarehouses(scope: Scope = "active") {
   return useQuery({
     queryKey: ["lookup", "warehouses", scope],
-    queryFn: () =>
-      unwrap(api.GET("/api/v1/warehouses", { params: { query: { limit: 100, status: scope === "all" ? "ALL" : "ACTIVE" } } })),
+    queryFn: () => unwrap(api.GET("/api/v1/warehouses", { params: { query: { limit: 100, status: scope === "all" ? "ALL" : "ACTIVE" } } })),
     staleTime: 60_000,
   });
 }
@@ -76,8 +75,7 @@ export function useWarehouses(scope: Scope = "active") {
 export function useProducts(scope: Scope = "active") {
   return useQuery({
     queryKey: ["lookup", "products", scope],
-    queryFn: () =>
-      unwrap(api.GET("/api/v1/products", { params: { query: { limit: 100, status: scope === "all" ? "ALL" : "ACTIVE" } } })),
+    queryFn: () => unwrap(api.GET("/api/v1/products", { params: { query: { limit: 100, status: scope === "all" ? "ALL" : "ACTIVE" } } })),
     staleTime: 60_000,
   });
 }
@@ -99,6 +97,22 @@ export function useUsers() {
   return useQuery({
     queryKey: ["lookup", "users"],
     queryFn: () => unwrap(api.GET("/api/v1/users", { params: { query: { limit: 100, is_active: true } } })),
+    staleTime: 60_000,
+  });
+}
+
+/** Batch records for a set of ids (for showing batch numbers in lists that only carry ids). */
+export function useBatchesById(ids: string[]) {
+  const unique = React.useMemo(() => [...new Set(ids)].sort(), [ids]);
+  return useQuery({
+    queryKey: ["batches", "byIds", unique],
+    queryFn: async () => {
+      const results = await Promise.all(
+        unique.map((id) => unwrap(api.GET("/api/v1/batches/{id}", { params: { path: { id } } })).catch(() => null)),
+      );
+      return Object.fromEntries(results.filter((b) => b !== null).map((b) => [b.id, b]));
+    },
+    enabled: unique.length > 0,
     staleTime: 60_000,
   });
 }
@@ -132,9 +146,13 @@ export function useLabels() {
     },
     [products.data],
   );
-  const locationLabel = React.useCallback(
-    (id: string) => locations.find((l) => l.id === id)?.label ?? id.slice(0, 8),
-    [locations],
+  const product = React.useCallback(
+    (id: string) => {
+      const p = products.data?.items.find((x) => x.id === id);
+      return { name: p?.name ?? "Unknown product", sku: p?.sku ?? id.slice(0, 8) };
+    },
+    [products.data],
   );
-  return { productLabel, locationLabel };
+  const locationLabel = React.useCallback((id: string) => locations.find((l) => l.id === id)?.label ?? id.slice(0, 8), [locations]);
+  return { productLabel, product, locationLabel };
 }

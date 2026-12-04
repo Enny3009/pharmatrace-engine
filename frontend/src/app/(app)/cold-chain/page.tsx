@@ -100,7 +100,7 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
               </DialogTitle>
               <DialogDescription>
                 Allowed {qty(e.allowed_minimum, 1)} to {qty(e.allowed_maximum, 1)} °C · started {dateTime(e.started_at)} ·{" "}
-                {e.ended_at ? `lasted ${duration(e.duration_seconds)}` : "ongoing"}
+                {e.ended_at ? `lasted ${duration(e.duration_seconds)}` : "still ongoing"}
               </DialogDescription>
             </DialogHeader>
             <div className="flex gap-2">
@@ -271,7 +271,7 @@ function ExcursionsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof
                     {qty(e.allowed_minimum, 1)} to {qty(e.allowed_maximum, 1)} °C
                   </TD>
                   <TD title={dateTime(e.started_at)}>{ago(e.started_at)}</TD>
-                  <TD>{e.ended_at ? duration(e.duration_seconds) : <Badge tone="danger">ongoing</Badge>}</TD>
+                  <TD>{e.ended_at ? duration(e.duration_seconds) : <Badge tone="danger">Ongoing</Badge>}</TD>
                   <TD>
                     <StatusBadge status={e.severity} />
                   </TD>
@@ -805,7 +805,7 @@ function ColdChainView() {
   const [f, set] = useUrlState(DEFAULTS);
   return (
     <>
-      <PageHeader title="Cold chain" description="Continuous temperature monitoring, excursion investigation and sensor management." />
+      <PageHeader title="Cold chain" description="Temperature monitoring for every storage location, investigation of out-of-range readings, and sensor setup." />
       <Card>
         <CardHeader>
           <Tabs value={f.tab} onValueChange={(v) => set({ tab: v })}>

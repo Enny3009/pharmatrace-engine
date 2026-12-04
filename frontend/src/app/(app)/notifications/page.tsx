@@ -56,7 +56,7 @@ function NotificationsView() {
     <>
       <PageHeader
         title="Notifications"
-        description="In-app alerts. Critical events are also sent by email and SMS where configured."
+        description="Alerts for you. Critical alerts are also sent by email or text message when those are set up."
         actions={
           <Button variant="outline" onClick={() => markAll.mutate()} loading={markAll.isPending}>
             <CheckCheck /> Mark all read

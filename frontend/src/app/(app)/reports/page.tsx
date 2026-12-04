@@ -9,25 +9,61 @@ import { PageHeader } from "@/components/app/shell";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/form-controls";
+import { Input } from "@/components/ui/form-controls";
 import { EmptyState, ErrorState, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, download, unwrap } from "@/lib/api/client";
 import { toastError } from "@/lib/errors";
 import { useCan } from "@/lib/auth";
 import { clean, useProducts, useSuppliers, useUrlState, useWarehouses } from "@/lib/hooks";
 import { ago, cn, dateTime, humanize } from "@/lib/utils";
+import { FilterBar, FilterSelect } from "@/components/ui/filter-bar";
 
 type ReportType = Schemas["ExportRequest"]["report_type"];
 
 const REPORTS: { type: ReportType; path: string; title: string; description: string }[] = [
-  { type: "INVENTORY", path: "/api/v1/reports/inventory", title: "Inventory valuation", description: "On-hand, available and held stock by product, batch and location." },
-  { type: "STOCK_MOVEMENTS", path: "/api/v1/reports/stock-movements", title: "Stock movements", description: "Every receipt, issue, transfer, adjustment and write-off." },
+  {
+    type: "INVENTORY",
+    path: "/api/v1/reports/inventory",
+    title: "Inventory valuation",
+    description: "On-hand, available and held stock by product, batch and location.",
+  },
+  {
+    type: "STOCK_MOVEMENTS",
+    path: "/api/v1/reports/stock-movements",
+    title: "Stock movements",
+    description: "Every receipt, issue, transfer, adjustment and write-off.",
+  },
   { type: "EXPIRY", path: "/api/v1/reports/expiry", title: "Expiry exposure", description: "Stock grouped by time to expiry." },
-  { type: "TEMPERATURE", path: "/api/v1/reports/temperature", title: "Temperature excursions", description: "Excursions by location, severity and duration." },
-  { type: "COMPLIANCE", path: "/api/v1/reports/compliance", title: "Compliance incidents", description: "Incidents by type, severity and resolution time." },
-  { type: "PURCHASE_ORDERS", path: "/api/v1/reports/purchase-orders", title: "Purchasing", description: "Purchase orders, values and fulfilment." },
-  { type: "SUPPLIERS", path: "/api/v1/reports/suppliers", title: "Supplier performance", description: "Receipts, rejections and qualification status." },
-  { type: "WAREHOUSES", path: "/api/v1/reports/warehouses", title: "Warehouse utilisation", description: "Units held and quarantined per site." },
+  {
+    type: "TEMPERATURE",
+    path: "/api/v1/reports/temperature",
+    title: "Temperature excursions",
+    description: "Excursions by location, severity and duration.",
+  },
+  {
+    type: "COMPLIANCE",
+    path: "/api/v1/reports/compliance",
+    title: "Compliance incidents",
+    description: "Incidents by type, severity and resolution time.",
+  },
+  {
+    type: "PURCHASE_ORDERS",
+    path: "/api/v1/reports/purchase-orders",
+    title: "Purchasing",
+    description: "Purchase orders, values and fulfilment.",
+  },
+  {
+    type: "SUPPLIERS",
+    path: "/api/v1/reports/suppliers",
+    title: "Supplier performance",
+    description: "Receipts, rejections and qualification status.",
+  },
+  {
+    type: "WAREHOUSES",
+    path: "/api/v1/reports/warehouses",
+    title: "Warehouse utilisation",
+    description: "Units held and quarantined per site.",
+  },
 ];
 
 const DEFAULTS = { report: "INVENTORY", date_from: "", date_to: "", warehouse_id: "", product_id: "", supplier_id: "" };
@@ -52,7 +88,7 @@ function ExportsPanel() {
     <Card>
       <CardHeader>
         <CardTitle>Your exports</CardTitle>
-        <CardDescription>Generated in the background by the reports worker.</CardDescription>
+        <CardDescription>Exports are prepared in the background and listed here when ready.</CardDescription>
       </CardHeader>
       <CardContent className="p-0">
         {!exports.data?.length ? (
@@ -80,7 +116,10 @@ function ExportsPanel() {
                         variant="ghost"
                         aria-label="Download"
                         onClick={() =>
-                          download(`/api/v1/reports/exports/${j.id}/download`, `${j.report_type.toLowerCase()}.${j.file_format.toLowerCase()}`).catch(toastError)
+                          download(
+                            `/api/v1/reports/exports/${j.id}/download`,
+                            `${j.report_type.toLowerCase()}.${j.file_format.toLowerCase()}`,
+                          ).catch(toastError)
                         }
                       >
                         <Download />
@@ -125,7 +164,8 @@ function ReportsView() {
   }, [report.data]);
 
   const exportJob = useMutation({
-    mutationFn: (format: "CSV" | "XLSX") => unwrap(api.POST("/api/v1/reports/export", { body: { report_type: def.type, format, ...filters } })),
+    mutationFn: (format: "CSV" | "XLSX") =>
+      unwrap(api.POST("/api/v1/reports/export", { body: { report_type: def.type, format, ...filters } })),
     onSuccess: () => {
       toast.success("Export queued: it will appear under “Your exports” when ready");
       void qc.invalidateQueries({ queryKey: ["reports", "exports"] });
@@ -136,14 +176,22 @@ function ReportsView() {
     <>
       <PageHeader
         title="Reports"
-        description="Operational and compliance reporting. Large exports run asynchronously."
+        description="Operational and compliance reports. Large exports are prepared in the background and appear below when ready."
         actions={
           canExport && (
             <>
-              <Button variant="outline" onClick={() => exportJob.mutate("CSV")} loading={exportJob.isPending && exportJob.variables === "CSV"}>
+              <Button
+                variant="outline"
+                onClick={() => exportJob.mutate("CSV")}
+                loading={exportJob.isPending && exportJob.variables === "CSV"}
+              >
                 <Download /> CSV
               </Button>
-              <Button variant="outline" onClick={() => exportJob.mutate("XLSX")} loading={exportJob.isPending && exportJob.variables === "XLSX"}>
+              <Button
+                variant="outline"
+                onClick={() => exportJob.mutate("XLSX")}
+                loading={exportJob.isPending && exportJob.variables === "XLSX"}
+              >
                 <FileSpreadsheet /> Excel
               </Button>
             </>
@@ -180,34 +228,52 @@ function ReportsView() {
                   <RefreshCw className={cn(report.isFetching && "animate-spin")} />
                 </Button>
               </div>
-              <div className="mt-2 grid gap-2 sm:grid-cols-5">
-                <Input aria-label="From" type="date" value={f.date_from} onChange={(e) => set({ date_from: e.target.value })} />
-                <Input aria-label="To" type="date" value={f.date_to} onChange={(e) => set({ date_to: e.target.value })} />
-                <Select aria-label="Warehouse" value={f.warehouse_id} onChange={(e) => set({ warehouse_id: e.target.value })}>
+              <FilterBar
+                className="mt-2"
+                isFiltered={Boolean(f.date_from || f.date_to || f.warehouse_id || f.product_id || f.supplier_id)}
+                onClear={() => set({ date_from: "", date_to: "", warehouse_id: "", product_id: "", supplier_id: "" })}
+              >
+                <Input
+                  aria-label="From date"
+                  title="From date"
+                  type="date"
+                  className="w-[calc(50%-0.25rem)] sm:w-40"
+                  value={f.date_from}
+                  onChange={(e) => set({ date_from: e.target.value })}
+                />
+                <Input
+                  aria-label="To date"
+                  title="To date"
+                  type="date"
+                  className="w-[calc(50%-0.25rem)] sm:w-40"
+                  value={f.date_to}
+                  onChange={(e) => set({ date_to: e.target.value })}
+                />
+                <FilterSelect aria-label="Warehouse" value={f.warehouse_id} onChange={(e) => set({ warehouse_id: e.target.value })}>
                   <option value="">All warehouses</option>
                   {warehouses.data?.items.map((w) => (
                     <option key={w.id} value={w.id}>
-                      {w.code}
+                      {w.code} · {w.name}
                     </option>
                   ))}
-                </Select>
-                <Select aria-label="Product" value={f.product_id} onChange={(e) => set({ product_id: e.target.value })}>
+                </FilterSelect>
+                <FilterSelect aria-label="Product" value={f.product_id} onChange={(e) => set({ product_id: e.target.value })}>
                   <option value="">All products</option>
                   {products.data?.items.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.sku}
+                      {p.name}
                     </option>
                   ))}
-                </Select>
-                <Select aria-label="Supplier" value={f.supplier_id} onChange={(e) => set({ supplier_id: e.target.value })}>
+                </FilterSelect>
+                <FilterSelect aria-label="Supplier" value={f.supplier_id} onChange={(e) => set({ supplier_id: e.target.value })}>
                   <option value="">All suppliers</option>
                   {suppliers.data?.items.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
                     </option>
                   ))}
-                </Select>
-              </div>
+                </FilterSelect>
+              </FilterBar>
             </CardHeader>
             <CardContent className="p-0">
               {report.isLoading ? (
@@ -233,7 +299,13 @@ function ReportsView() {
                         {report.data.rows.slice(0, 500).map((row, i) => (
                           <TR key={i}>
                             {columns.map((c) => (
-                              <TD key={c} className={cn("whitespace-nowrap text-sm", typeof row[c] === "number" || /^-?\d+(\.\d+)?$/.test(String(row[c])) ? "text-right tabular" : "")}>
+                              <TD
+                                key={c}
+                                className={cn(
+                                  "whitespace-nowrap text-sm",
+                                  typeof row[c] === "number" || /^-?\d+(\.\d+)?$/.test(String(row[c])) ? "text-right tabular" : "",
+                                )}
+                              >
                                 {cell(row[c])}
                               </TD>
                             ))}

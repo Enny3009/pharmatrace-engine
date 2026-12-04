@@ -10,13 +10,14 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
+import { Field, Input, Select, Textarea, CountrySelect } from "@/components/ui/form-controls";
 import { FilterSelect } from "@/components/ui/filter-bar";
 import { EmptyState, ErrorState, Skeleton, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { useCan } from "@/lib/auth";
 import { useUrlState, useUsers } from "@/lib/hooks";
 import { cn, humanize, qty } from "@/lib/utils";
+import { countryName } from "@/lib/countries";
 
 type Warehouse = Schemas["WarehouseRead"];
 type Location = Schemas["StorageLocationRead"];
@@ -125,7 +126,7 @@ function WarehouseForm({
               <Input id="w-city" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} />
             </Field>
             <Field label="Country" htmlFor="w-country">
-              <Input id="w-country" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} />
+              <CountrySelect id="w-country" value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} />
             </Field>
           </div>
           <Field label="Site manager" htmlFor="w-mgr">
@@ -350,7 +351,7 @@ function LocationsPanel({ warehouse }: { warehouse: Warehouse }) {
             {warehouse.code} · {warehouse.name}
           </CardTitle>
           <CardDescription>
-            {[warehouse.address, warehouse.city, warehouse.country].filter(Boolean).join(", ") || "No address on file"}
+            {[warehouse.address, warehouse.city, countryName(warehouse.country)].filter(Boolean).join(", ") || "No address on file"}
           </CardDescription>
         </div>
         {canManage && (
@@ -482,7 +483,7 @@ function WarehousesView() {
     <>
       <PageHeader
         title="Warehouses"
-        description="Sites and their storage locations with temperature zones."
+        description="Your sites and the storage locations inside them, each with its temperature zone."
         actions={
           <>
             <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
@@ -510,17 +511,22 @@ function WarehousesView() {
             {items.map((w) => {
               const active = w.storage_locations.filter((l) => l.status === "ACTIVE").length;
               return (
-                <button
+                <div
                   key={w.id}
-                  type="button"
-                  onClick={() => set({ selected: w.id })}
                   className={cn(
-                    "rounded-lg border bg-card p-4 text-left transition-colors hover:bg-accent",
+                    "relative rounded-lg border bg-card p-4 text-left transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-accent",
                     selected?.id === w.id && "border-primary ring-1 ring-primary",
                   )}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-sm font-semibold">{w.code}</span>
+                    <button
+                      type="button"
+                      onClick={() => set({ selected: w.id })}
+                      aria-pressed={selected?.id === w.id}
+                      className="font-mono text-sm font-semibold outline-none after:absolute after:inset-0 after:rounded-lg"
+                    >
+                      {w.code}
+                    </button>
                     <StatusBadge status={w.status} />
                   </div>
                   <p className="mt-1 text-sm">{w.name}</p>
@@ -534,7 +540,7 @@ function WarehousesView() {
                     )}
                   </p>
                   {canManage && selected?.id === w.id && w.status !== "ACTIVE" && (
-                    <div className="mt-3 flex gap-1">
+                    <div className="relative z-10 mt-3 flex gap-1">
                       <Button
                         size="sm"
                         variant="outline"
@@ -549,7 +555,7 @@ function WarehousesView() {
                     </div>
                   )}
                   {canManage && selected?.id === w.id && w.status === "ACTIVE" && (
-                    <div className="mt-3 flex gap-1">
+                    <div className="relative z-10 mt-3 flex gap-1">
                       <Button
                         size="sm"
                         variant="outline"
@@ -573,7 +579,7 @@ function WarehousesView() {
                       </Button>
                     </div>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>

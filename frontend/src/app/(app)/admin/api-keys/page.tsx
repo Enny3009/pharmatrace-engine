@@ -18,7 +18,15 @@ import { ago, cn, date } from "@/lib/utils";
 
 type ApiKey = Schemas["ApiKeyRead"];
 
-function CreateKey({ open, onOpenChange, onCreated }: { open: boolean; onOpenChange: (o: boolean) => void; onCreated: (k: Schemas["ApiKeyCreated"]) => void }) {
+function CreateKey({
+  open,
+  onOpenChange,
+  onCreated,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onCreated: (k: Schemas["ApiKeyCreated"]) => void;
+}) {
   const qc = useQueryClient();
   const { data: me } = useMe();
   // A key can only be granted permissions its creator holds.
@@ -50,7 +58,9 @@ function CreateKey({ open, onOpenChange, onCreated }: { open: boolean; onOpenCha
         >
           <DialogHeader>
             <DialogTitle>New integration key</DialogTitle>
-            <DialogDescription>For ERP, LIMS or WMS integrations. Send it as the X-API-Key header. Scope it to the least privilege needed.</DialogDescription>
+            <DialogDescription>
+              For ERP, LIMS or WMS integrations. Send it as the X-API-Key header. Scope it to the least privilege needed.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-[1fr_12rem] gap-3">
             <Field label="Name" htmlFor="k-name">
@@ -58,10 +68,10 @@ function CreateKey({ open, onOpenChange, onCreated }: { open: boolean; onOpenCha
             </Field>
             <Field label="Expires" htmlFor="k-exp">
               <Select id="k-exp" value={expires} onChange={(e) => setExpires(e.target.value)}>
-                <option value="30">in 30 days</option>
-                <option value="90">in 90 days</option>
-                <option value="365">in 1 year</option>
-                <option value="">never</option>
+                <option value="30">In 30 days</option>
+                <option value="90">In 90 days</option>
+                <option value="365">In 1 year</option>
+                <option value="">Never</option>
               </Select>
             </Field>
           </div>
@@ -119,11 +129,16 @@ export default function ApiKeysPage() {
     <>
       <PageHeader
         title="API keys"
-        description="Machine credentials for system-to-system integrations. Only a hash is stored."
+        description="Keys that let other systems connect to PharmaTrace. Each key is shown once when created and never stored in readable form."
         actions={
           <>
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={showRevoked} onChange={(e) => setShowRevoked(e.target.checked)} />
+              <input
+                type="checkbox"
+                className="size-4 accent-[var(--primary)]"
+                checked={showRevoked}
+                onChange={(e) => setShowRevoked(e.target.checked)}
+              />
               Show revoked
             </label>
             <Button onClick={() => setCreating(true)}>
@@ -169,8 +184,8 @@ export default function ApiKeysPage() {
                           {k.permissions.length > 4 && <Badge title={k.permissions.join(", ")}>+{k.permissions.length - 4}</Badge>}
                         </div>
                       </TD>
-                      <TD className="text-sm">{k.last_used_at ? ago(k.last_used_at) : "never"}</TD>
-                      <TD className="text-sm">{k.expires_at ? date(k.expires_at) : "never"}</TD>
+                      <TD className="text-sm">{k.last_used_at ? ago(k.last_used_at) : "Never"}</TD>
+                      <TD className="text-sm">{k.expires_at ? date(k.expires_at) : "Never"}</TD>
                       <TD className="text-right">
                         {k.revoked_at ? (
                           <Badge tone="danger">revoked</Badge>

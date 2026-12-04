@@ -521,7 +521,7 @@ function UsersView() {
   const canReadRoles = useCan("role.read");
   return (
     <>
-      <PageHeader title="Users & roles" description="Accounts, role assignment and permission-based access control." />
+      <PageHeader title="Users & roles" description="Who can sign in, and what each role is allowed to do." />
       <Card>
         <CardHeader>
           <Tabs value={f.tab} onValueChange={(v) => set({ tab: v })}>

@@ -350,6 +350,28 @@ SUPPLIERS = [
 ]
 
 
+RULE_DESCRIPTIONS = {
+    "Cold-chain threshold": (
+        "Opens an excursion when a reading stays out of range for 15 minutes; critical if it is 5 °C or more outside."
+    ),
+    "Expiry early warning": (
+        "Warns 90, 60 and 30 days before a batch expires."
+    ),
+    "Large adjustment approval": (
+        "Stock count corrections over 10 units need a second person's approval."
+    ),
+    "Approved suppliers only": (
+        "Purchase orders can only be placed with approved suppliers."
+    ),
+    "Low stock alert": (
+        "Alerts when a product falls to its reorder level."
+    ),
+    "Block transfers of quarantined stock": (
+        "Stops quarantined or recalled stock from being moved."
+    ),
+}
+
+
 # --------------------------------------------------------------------------- seeder
 class Seeder:
     def __init__(self, api: str, suffix: str, time_travel: bool) -> None:
@@ -1327,7 +1349,7 @@ class Seeder:
                 "/compliance/rules",
                 {
                     "name": name,
-                    "description": f"{name} (demo policy)",
+                    "description": RULE_DESCRIPTIONS[name],
                     "rule_type": rtype,
                     "configuration": cfg,
                     "severity": sev,

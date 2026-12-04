@@ -13,7 +13,7 @@ import { FilterSelect } from "@/components/ui/filter-bar";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { api, unwrap } from "@/lib/api/client";
 import { clean, useUrlState } from "@/lib/hooks";
-import { ago, dateTime, humanize, shortId } from "@/lib/utils";
+import { ago, dateTime, shortId } from "@/lib/utils";
 
 const DEFAULTS = { page: "1", event_type: "" };
 
@@ -64,7 +64,7 @@ function OperationsView() {
         }),
       ),
     onSuccess: (e) => {
-      toast.success(`Re-queued ${e.event_type}`);
+      toast.success(`${e.event_type} will be sent again`);
       refresh();
     },
   });
@@ -76,7 +76,7 @@ function OperationsView() {
         }),
       ),
     onSuccess: (r) => {
-      toast.success(`Re-queued ${String((r as Record<string, unknown>).replayed ?? "all")} events`);
+      toast.success(`${String((r as Record<string, unknown>).replayed ?? "All")} events will be sent again`);
       refresh();
     },
   });
@@ -86,51 +86,49 @@ function OperationsView() {
 
   return (
     <>
-      <PageHeader title="Operations" description="Transactional outbox health and the dead-letter queue for failed integration events." />
+      <PageHeader
+        title="System health"
+        description="Delivery of events to connected systems, and events that failed and need to be resent."
+      />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard
-          label="Pending"
+          label="Waiting to send"
           value={(by.PENDING ?? 0).toLocaleString()}
           icon={Clock}
           loading={stats.isLoading}
           tone={(by.PENDING ?? 0) > 100 ? "warning" : undefined}
         />
         <KpiCard
-          label="Published"
+          label="Delivered"
           value={(by.PUBLISHED ?? by.PROCESSED ?? 0).toLocaleString()}
           icon={CheckCircle2}
           tone="success"
           loading={stats.isLoading}
         />
         <KpiCard
-          label="Dead-lettered"
+          label="Failed"
           value={dead.toLocaleString()}
           icon={AlertOctagon}
           tone={dead ? "danger" : undefined}
           loading={stats.isLoading}
         />
         <KpiCard
-          label="Oldest pending"
+          label="Oldest waiting"
           value={seconds(stats.data?.oldest_pending_seconds)}
           icon={Activity}
           tone={(stats.data?.oldest_pending_seconds ?? 0) > 300 ? "warning" : undefined}
           loading={stats.isLoading}
-          hint="Relay lag"
+          hint="How long the oldest event has waited"
         />
       </div>
-      {stats.data && Object.keys(by).length > 0 && (
-        <p className="mb-4 text-xs text-muted-foreground">
-          {Object.entries(by)
-            .map(([k, v]) => `${humanize(k)}: ${v}`)
-            .join(" · ")}
-        </p>
-      )}
 
       <Card>
         <CardHeader className="flex-row flex-wrap items-start justify-between gap-2">
           <div>
-            <CardTitle>Dead-letter queue</CardTitle>
-            <CardDescription>Events that exhausted their retries. Replay after fixing the downstream cause.</CardDescription>
+            <CardTitle>Failed events</CardTitle>
+            <CardDescription>
+              Events that could not be delivered after several attempts. Resend them once the receiving system is fixed.
+            </CardDescription>
           </div>
           <div className="flex gap-2">
             <FilterSelect
@@ -148,7 +146,7 @@ function OperationsView() {
             </FilterSelect>
             {f.event_type && (
               <Button variant="outline" loading={replayAll.isPending} onClick={() => replayAll.mutate(f.event_type)}>
-                <RotateCcw /> Replay all
+                <RotateCcw /> Resend all
               </Button>
             )}
           </div>
@@ -159,14 +157,14 @@ function OperationsView() {
           ) : dlq.isError ? (
             <ErrorState error={dlq.error} onRetry={() => void dlq.refetch()} />
           ) : !dlq.data?.items.length ? (
-            <EmptyState title="Dead-letter queue is empty" description="Every event was delivered." icon={CheckCircle2} />
+            <EmptyState title="No failed events" description="Every event was delivered." icon={CheckCircle2} />
           ) : (
             <>
               <Table>
                 <THead>
                   <TR>
                     <TH>Event</TH>
-                    <TH>Aggregate</TH>
+                    <TH>Record</TH>
                     <TH className="text-right">Attempts</TH>
                     <TH>Last error</TH>
                     <TH>Created</TH>
@@ -198,7 +196,7 @@ function OperationsView() {
                               replay.mutate(e.id);
                             }}
                           >
-                            <RotateCcw /> Replay
+                            <RotateCcw /> Resend
                           </Button>
                         </TD>
                       </TR>

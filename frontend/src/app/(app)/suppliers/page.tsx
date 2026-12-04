@@ -11,7 +11,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, Input, Textarea } from "@/components/ui/form-controls";
+import { Field, Input, Textarea, CountrySelect } from "@/components/ui/form-controls";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
@@ -19,6 +19,7 @@ import { Can, useCan } from "@/lib/auth";
 import { clean, useUrlState } from "@/lib/hooks";
 import { date, humanize } from "@/lib/utils";
 import { FilterBar, FilterSelect, SearchInput } from "@/components/ui/filter-bar";
+import { countryName } from "@/lib/countries";
 
 type Supplier = Schemas["SupplierRead"];
 type Action = "review" | "approve" | "reject" | "suspend" | "reactivate" | "delete";
@@ -65,7 +66,7 @@ function SupplierForm({ supplier, open, onOpenChange }: { supplier: Supplier | n
   const bind = (k: keyof typeof EMPTY) => ({
     id: `sup-${k}`,
     value: form[k],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [k]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value }),
   });
 
   return (
@@ -93,7 +94,7 @@ function SupplierForm({ supplier, open, onOpenChange }: { supplier: Supplier | n
               <Input {...bind("registration_number")} />
             </Field>
             <Field label="Country" htmlFor="sup-country">
-              <Input {...bind("country")} />
+              <CountrySelect {...bind("country")} />
             </Field>
             <Field label="Contact name" htmlFor="sup-contact_name">
               <Input {...bind("contact_name")} />
@@ -155,7 +156,15 @@ function SuppliersView() {
       unwrap(
         api.GET("/api/v1/suppliers", {
           params: {
-            query: clean({ page: Number(f.page), limit: 25, search: f.search, status: f.status, compliance_status: f.compliance_status, sort_by: "name", sort_order: "asc" as const }),
+            query: clean({
+              page: Number(f.page),
+              limit: 25,
+              search: f.search,
+              status: f.status,
+              compliance_status: f.compliance_status,
+              sort_by: "name",
+              sort_order: "asc" as const,
+            }),
           },
         }),
       ),
@@ -168,7 +177,8 @@ function SuppliersView() {
     if (a === "reject") await unwrap(api.POST("/api/v1/suppliers/{supplier_id}/reject", { ...path, body: { comments: text || null } }));
     if (a === "suspend") await unwrap(api.POST("/api/v1/suppliers/{supplier_id}/suspend", { ...path, body: { reason: text } }));
     if (a === "reactivate") await unwrap(api.POST("/api/v1/suppliers/{supplier_id}/reactivate", { ...path, body: { reason: text } }));
-    if (a === "delete") await unwrap(api.DELETE("/api/v1/suppliers/{supplier_id}", { params: { path: { supplier_id: s.id }, query: { reason: text } } }));
+    if (a === "delete")
+      await unwrap(api.DELETE("/api/v1/suppliers/{supplier_id}", { params: { path: { supplier_id: s.id }, query: { reason: text } } }));
     toast.success(SUCCESS[a](s.name));
     void qc.invalidateQueries({ queryKey: ["suppliers"] });
     void qc.invalidateQueries({ queryKey: ["lookup", "suppliers"] });
@@ -180,7 +190,7 @@ function SuppliersView() {
     <>
       <PageHeader
         title="Suppliers"
-        description="Approved-supplier list. Purchase orders can only be raised against APPROVED, ACTIVE suppliers."
+        description="Your approved supplier list. Purchase orders can only be placed with suppliers that are approved and active."
         actions={
           <Can perm="supplier.manage">
             <Button onClick={() => setCreating(true)}>
@@ -192,21 +202,25 @@ function SuppliersView() {
       <Card>
         <CardHeader>
           <FilterBar isFiltered={isFiltered} onClear={reset}>
-          <SearchInput label="Search" placeholder="Search name or code…" value={f.search} onSearch={(v) => set({ search: v })} />
-          <FilterSelect aria-label="Qualification" value={f.compliance_status} onChange={(e) => set({ compliance_status: e.target.value })}>
-            <option value="">Any qualification</option>
-            {["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"].map((s) => (
-              <option key={s} value={s}>
-                {humanize(s)}
-              </option>
-            ))}
-          </FilterSelect>
-          <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
-            <option value="">Any status</option>
-            <option value="ACTIVE">Active</option>
-            <option value="SUSPENDED">Suspended</option>
-            <option value="INACTIVE">Inactive</option>
-          </FilterSelect>
+            <SearchInput label="Search" placeholder="Search name or code…" value={f.search} onSearch={(v) => set({ search: v })} />
+            <FilterSelect
+              aria-label="Qualification"
+              value={f.compliance_status}
+              onChange={(e) => set({ compliance_status: e.target.value })}
+            >
+              <option value="">Any qualification</option>
+              {["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"].map((s) => (
+                <option key={s} value={s}>
+                  {humanize(s)}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+              <option value="">Any status</option>
+              <option value="ACTIVE">Active</option>
+              <option value="SUSPENDED">Suspended</option>
+              <option value="INACTIVE">Inactive</option>
+            </FilterSelect>
           </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
@@ -246,7 +260,7 @@ function SuppliersView() {
                       <TR key={s.id}>
                         <TD className="font-mono text-xs">{s.supplier_code}</TD>
                         <TD className="font-medium">{s.name}</TD>
-                        <TD>{s.country ?? "-"}</TD>
+                        <TD className="whitespace-nowrap">{countryName(s.country) || "-"}</TD>
                         <TD className="text-sm">
                           {s.contact_name ?? "-"}
                           {s.email && <span className="block text-xs text-muted-foreground">{s.email}</span>}
@@ -292,7 +306,13 @@ function SuppliersView() {
                   })}
                 </TBody>
               </Table>
-              <Pagination page={list.data.page} limit={list.data.limit} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+              <Pagination
+                page={list.data.page}
+                limit={list.data.limit}
+                totalPages={list.data.total_pages}
+                total={list.data.total}
+                onPage={(p) => set({ page: String(p) })}
+              />
             </>
           )}
         </CardContent>

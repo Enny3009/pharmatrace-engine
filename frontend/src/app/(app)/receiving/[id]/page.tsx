@@ -18,6 +18,7 @@ import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { useCan } from "@/lib/auth";
 import { useLabels } from "@/lib/hooks";
 import { dateTime, humanize, qty } from "@/lib/utils";
+import { ProductCell } from "@/components/app/product-cell";
 
 type Receipt = Schemas["GoodsReceiptRead"];
 
@@ -41,7 +42,12 @@ function InspectDialog({ receipt, open, onOpenChange }: { receipt: Receipt; open
 
   const inspect = useMutation({
     mutationFn: () =>
-      unwrap(api.POST("/api/v1/goods-receipts/{receipt_id}/inspect", { params: { path: { receipt_id: receipt.id } }, body: { result, notes: notes || null } })),
+      unwrap(
+        api.POST("/api/v1/goods-receipts/{receipt_id}/inspect", {
+          params: { path: { receipt_id: receipt.id } },
+          body: { result, notes: notes || null },
+        }),
+      ),
     onSuccess: () => {
       toast.success(result === "FAILED" ? "Inspection failed: receipt rejected" : "Inspection recorded");
       invalidate();
@@ -91,7 +97,7 @@ function InspectDialog({ receipt, open, onOpenChange }: { receipt: Receipt; open
 
 function AcceptDialog({ receipt, open, onOpenChange }: { receipt: Receipt; open: boolean; onOpenChange: (o: boolean) => void }) {
   const invalidate = useInvalidate();
-  const { productLabel } = useLabels();
+  const { product } = useLabels();
   const [form, setForm] = useState({ batch_number: "", lot_number: "", manufacturing_date: "", expiry_date: "" });
   const [accepted, setAccepted] = useState<Record<string, string>>({});
   useEffect(() => {
@@ -110,7 +116,9 @@ function AcceptDialog({ receipt, open, onOpenChange }: { receipt: Receipt; open:
         }),
       ),
     onSuccess: (r) => {
-      toast.success(r.status === "PARTIALLY_ACCEPTED" ? "Partially accepted; rejected units recorded" : "Accepted: batch created, pending release");
+      toast.success(
+        r.status === "PARTIALLY_ACCEPTED" ? "Partially accepted; rejected units recorded" : "Accepted: batch created, pending release",
+      );
       invalidate();
       onOpenChange(false);
     },
@@ -131,8 +139,8 @@ function AcceptDialog({ receipt, open, onOpenChange }: { receipt: Receipt; open:
           <DialogHeader>
             <DialogTitle>Accept receipt into stock</DialogTitle>
             <DialogDescription>
-              Creates a batch per product with the details from the supplier&apos;s certificate. Stock arrives as PENDING and cannot
-              be issued until QA signs the batch release.
+              Creates a batch per product with the details from the supplier&apos;s certificate. Stock arrives as PENDING and cannot be
+              issued until QA signs the batch release.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -160,7 +168,9 @@ function AcceptDialog({ receipt, open, onOpenChange }: { receipt: Receipt; open:
             <TBody>
               {receipt.items.map((i) => (
                 <TR key={i.id}>
-                  <TD className="max-w-64 truncate">{productLabel(i.product_id)}</TD>
+                  <TD>
+                    <ProductCell {...product(i.product_id)} />
+                  </TD>
                   <TD className="text-right tabular">{qty(i.quantity_received)}</TD>
                   <TD>
                     <Input
@@ -194,7 +204,7 @@ function AcceptDialog({ receipt, open, onOpenChange }: { receipt: Receipt; open:
 export default function ReceiptDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const invalidate = useInvalidate();
-  const { productLabel, locationLabel } = useLabels();
+  const { product, locationLabel } = useLabels();
   const canInspect = useCan("inspection.perform");
   const [dialog, setDialog] = useState<"inspect" | "accept" | "reject" | null>(null);
 
@@ -224,7 +234,7 @@ export default function ReceiptDetail({ params }: { params: Promise<{ id: string
             <>
               Against{" "}
               <Link href={`/purchase-orders/${po.data.id}`} className="text-primary hover:underline">
-                PO {po.data.po_number}
+                Purchase order {po.data.po_number}
               </Link>{" "}
               · received {dateTime(r?.received_at)}
             </>
@@ -278,7 +288,9 @@ export default function ReceiptDetail({ params }: { params: Promise<{ id: string
                 <TBody>
                   {r.items.map((i) => (
                     <TR key={i.id}>
-                      <TD className="max-w-64 truncate">{productLabel(i.product_id)}</TD>
+                      <TD>
+                        <ProductCell {...product(i.product_id)} />
+                      </TD>
                       <TD className="font-mono text-xs">{locationLabel(i.storage_location_id)}</TD>
                       <TD className="text-right tabular">{qty(i.quantity_received)}</TD>
                       <TD className="text-right tabular">{qty(i.quantity_accepted)}</TD>
@@ -352,7 +364,9 @@ export default function ReceiptDetail({ params }: { params: Promise<{ id: string
             destructive
             confirmLabel="Reject receipt"
             onConfirm={async (reason) => {
-              await unwrap(api.POST("/api/v1/goods-receipts/{receipt_id}/reject", { params: { path: { receipt_id: id } }, body: { reason } }));
+              await unwrap(
+                api.POST("/api/v1/goods-receipts/{receipt_id}/reject", { params: { path: { receipt_id: id } }, body: { reason } }),
+              );
               toast.success("Receipt rejected");
               invalidate();
             }}

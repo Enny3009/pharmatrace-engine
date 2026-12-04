@@ -201,7 +201,7 @@ function PurchaseOrdersView() {
     <>
       <PageHeader
         title="Purchase orders"
-        description="Draft → submit → approve (by someone other than the creator) → receive."
+        description="Orders go from draft to approval to receiving. Someone other than the author must approve each order."
         actions={
           <Can perm="purchase_order.create">
             <Button onClick={() => setCreating(true)}>

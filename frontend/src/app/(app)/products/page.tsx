@@ -23,7 +23,13 @@ import { humanize, qty } from "@/lib/utils";
 type Product = Schemas["ProductRead"];
 type Category = Schemas["ProductCategoryRead"];
 type DosageForm = Schemas["DosageFormEnum"];
-const ZONES: Schemas["TemperatureZoneEnum"][] = ["AMBIENT_15_25C", "REFRIGERATED_2_8C", "FROZEN_MINUS_20C", "ULTRA_LOW_MINUS_80C", "CRYO_LN2"];
+const ZONES: Schemas["TemperatureZoneEnum"][] = [
+  "AMBIENT_15_25C",
+  "REFRIGERATED_2_8C",
+  "FROZEN_MINUS_20C",
+  "ULTRA_LOW_MINUS_80C",
+  "CRYO_LN2",
+];
 const ZONE_RANGE: Record<string, [number, number]> = {
   AMBIENT_15_25C: [15, 25],
   REFRIGERATED_2_8C: [2, 8],
@@ -125,11 +131,17 @@ function ProductForm({ product, open, onOpenChange }: { product: Product | null;
   const text = (k: keyof typeof BLANK) => ({
     id: `p-${k}`,
     value: form[k] as string,
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+      setForm({ ...form, [k]: e.target.value }),
   });
   const check = (k: "requires_temperature_monitoring" | "requires_batch_tracking" | "requires_expiry_tracking", label: string) => (
     <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.checked })} />
+      <input
+        type="checkbox"
+        className="size-4 accent-[var(--primary)]"
+        checked={form[k]}
+        onChange={(e) => setForm({ ...form, [k]: e.target.checked })}
+      />
       {label}
     </label>
   );
@@ -266,7 +278,16 @@ function ProductsTab({
       unwrap(
         api.GET("/api/v1/products", {
           params: {
-            query: clean({ page: Number(f.page), limit: 25, search: f.search, status: f.status, category_id: f.category_id, storage_type: f.storage_type, sort_by: "sku", sort_order: "asc" as const }),
+            query: clean({
+              page: Number(f.page),
+              limit: 25,
+              search: f.search,
+              status: f.status,
+              category_id: f.category_id,
+              storage_type: f.storage_type,
+              sort_by: "sku",
+              sort_order: "asc" as const,
+            }),
           },
         }),
       ),
@@ -337,7 +358,7 @@ function ProductsTab({
             <TBody>
               {list.data.items.map((p) => (
                 <TR key={p.id}>
-                  <TD className="font-mono text-xs">{p.sku}</TD>
+                  <TD className="whitespace-nowrap font-mono text-xs">{p.sku}</TD>
                   <TD>
                     <span className="font-medium">{p.name}</span>
                     <span className="block text-xs text-muted-foreground">
@@ -378,7 +399,13 @@ function ProductsTab({
               ))}
             </TBody>
           </Table>
-          <Pagination page={list.data.page} limit={list.data.limit} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+          <Pagination
+            page={list.data.page}
+            limit={list.data.limit}
+            totalPages={list.data.total_pages}
+            total={list.data.total}
+            onPage={(p) => set({ page: String(p) })}
+          />
         </>
       )}
       <ProductForm product={form.product} open={form.open} onOpenChange={(o) => setForm((s) => ({ ...s, open: o }))} />
@@ -419,7 +446,12 @@ function CategoriesTab() {
   const save = useMutation({
     mutationFn: () =>
       editing && editing !== "new"
-        ? unwrap(api.PATCH("/api/v1/product-categories/{category_id}", { params: { path: { category_id: editing.id } }, body: { name, description: description || null } }))
+        ? unwrap(
+            api.PATCH("/api/v1/product-categories/{category_id}", {
+              params: { path: { category_id: editing.id } },
+              body: { name, description: description || null },
+            }),
+          )
         : unwrap(api.POST("/api/v1/product-categories", { body: { name, description: description || null } })),
     onSuccess: () => {
       toast.success("Category saved");
@@ -428,7 +460,8 @@ function CategoriesTab() {
     },
   });
   const remove = useMutation({
-    mutationFn: (c: Category) => unwrap(api.DELETE("/api/v1/product-categories/{category_id}", { params: { path: { category_id: c.id } } })),
+    mutationFn: (c: Category) =>
+      unwrap(api.DELETE("/api/v1/product-categories/{category_id}", { params: { path: { category_id: c.id } } })),
     onSuccess: () => {
       toast.success("Category deactivated");
       refresh();
@@ -527,7 +560,7 @@ function ProductsView() {
   const [f, set, { isFiltered, reset }] = useUrlState(DEFAULTS);
   return (
     <>
-      <PageHeader title="Products" description="Product master data: identification, dosage form and storage requirements." />
+      <PageHeader title="Products" description="The products you stock, with their identifiers, dosage forms and storage requirements." />
       <Card>
         <CardHeader>
           <Tabs value={f.tab} onValueChange={(v) => set({ tab: v })}>
@@ -537,7 +570,9 @@ function ProductsView() {
             </TabsList>
           </Tabs>
         </CardHeader>
-        <CardContent className="p-0">{f.tab === "products" ? <ProductsTab f={f} set={set} isFiltered={isFiltered} reset={reset} /> : <CategoriesTab />}</CardContent>
+        <CardContent className="p-0">
+          {f.tab === "products" ? <ProductsTab f={f} set={set} isFiltered={isFiltered} reset={reset} /> : <CategoriesTab />}
+        </CardContent>
       </Card>
     </>
   );

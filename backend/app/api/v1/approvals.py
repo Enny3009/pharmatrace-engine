@@ -1,5 +1,6 @@
 # app/api/v1/approvals.py
 import uuid
+from decimal import Decimal
 
 import redis.asyncio as aioredis
 from fastapi import APIRouter, Depends, Query
@@ -12,7 +13,12 @@ from app.core.exceptions import ResourceNotFound
 from app.core.permissions import PERMISSIONS
 from app.core.redis import get_redis
 from app.models.approval import ApprovalRequest
+from app.models.batch import Batch
+from app.models.inventory import Inventory
 from app.models.platform import ApprovalComment
+from app.models.purchase_order import PurchaseOrder
+from app.models.supplier import Supplier
+from app.models.transfer import InventoryAdjustment, StockTransfer
 from app.models.user import User
 from app.schemas.approval import (
     ApprovalCommentCreate,
@@ -51,9 +57,58 @@ async def _page(
             .limit(limit)
         )
     ).scalars()
-    return PaginatedResponse.build(
-        [ApprovalRequestRead.model_validate(r) for r in rows], total, page, limit
-    )
+    items = [ApprovalRequestRead.model_validate(r) for r in rows]
+    labels = await _reference_labels(db, items)
+    for item in items:
+        item.reference_label = labels.get(item.reference_id)
+    return PaginatedResponse.build(items, total, page, limit)
+
+
+def _units(value: Decimal) -> str:
+    n = value.normalize()
+    return f"{n:,.0f}" if n == n.to_integral_value() else f"{n:,}"
+
+
+async def _reference_labels(
+    db: AsyncSession, items: list[ApprovalRequestRead]
+) -> dict[uuid.UUID, str]:
+    """Human-readable names for what each request is about (PO number, batch, supplier)."""
+    ids: dict[str, list[uuid.UUID]] = {}
+    for item in items:
+        ids.setdefault(item.request_type, []).append(item.reference_id)
+    labels: dict[uuid.UUID, str] = {}
+    if po_ids := ids.get("PURCHASE_ORDER"):
+        for pid, number in await db.execute(
+            select(PurchaseOrder.id, PurchaseOrder.po_number).where(PurchaseOrder.id.in_(po_ids))
+        ):
+            labels[pid] = number
+    if transfer_ids := ids.get("STOCK_TRANSFER"):
+        for tid, number, quantity in await db.execute(
+            select(StockTransfer.id, Batch.batch_number, StockTransfer.quantity)
+            .join(Batch, Batch.id == StockTransfer.batch_id)
+            .where(StockTransfer.id.in_(transfer_ids))
+        ):
+            labels[tid] = f"Batch {number}, {_units(quantity)} units"
+    if adjustment_ids := ids.get("INVENTORY_ADJUSTMENT"):
+        for aid, number, difference in await db.execute(
+            select(InventoryAdjustment.id, Batch.batch_number, InventoryAdjustment.difference)
+            .join(Inventory, Inventory.id == InventoryAdjustment.inventory_id)
+            .join(Batch, Batch.id == Inventory.batch_id)
+            .where(InventoryAdjustment.id.in_(adjustment_ids))
+        ):
+            sign = "+" if difference > 0 else ""
+            labels[aid] = f"Batch {number}, {sign}{_units(difference)} units"
+    if batch_ids := ids.get("BATCH_RELEASE"):
+        for bid, number in await db.execute(
+            select(Batch.id, Batch.batch_number).where(Batch.id.in_(batch_ids))
+        ):
+            labels[bid] = f"Batch {number}"
+    if supplier_ids := ids.get("SUPPLIER_APPROVAL"):
+        for sid, name in await db.execute(
+            select(Supplier.id, Supplier.name).where(Supplier.id.in_(supplier_ids))
+        ):
+            labels[sid] = name
+    return labels
 
 
 @router.get(
