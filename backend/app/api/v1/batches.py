@@ -204,7 +204,7 @@ async def update_batch(
     mfg = changes.get("manufacturing_date", batch.manufacturing_date)
     exp = changes.get("expiry_date", batch.expiry_date)
     if exp <= mfg:
-        raise DomainError("expiry_date must be after manufacturing_date.", code="INVALID_DATES")
+        raise DomainError("The expiry date must be after the manufacturing date.", code="INVALID_DATES")
     diff = {k: v for k, v in changes.items() if getattr(batch, k) != v}
     if diff:
         old = {k: getattr(batch, k) for k in diff}

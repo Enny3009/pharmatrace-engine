@@ -12,7 +12,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form-controls";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menus";
+import { FilterBar, FilterSelect, SearchInput } from "@/components/ui/filter-bar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/menus";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, Skeleton, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
@@ -25,7 +33,11 @@ type Role = Schemas["RoleDetail"];
 const DEFAULTS = { tab: "users", page: "1", search: "", role: "", active: "" };
 
 function useRoles() {
-  return useQuery({ queryKey: ["roles"], queryFn: () => unwrap(api.GET("/api/v1/roles")), staleTime: 60_000 });
+  return useQuery({
+    queryKey: ["roles"],
+    queryFn: () => unwrap(api.GET("/api/v1/roles")),
+    staleTime: 60_000,
+  });
 }
 
 /* ---------------------------------------------------------------- users */
@@ -33,14 +45,26 @@ function useRoles() {
 function NewUser({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
   const roles = useRoles();
-  const blank = { email: "", first_name: "", last_name: "", phone: "", role_name: "WAREHOUSE_STAFF", password: "" };
+  const blank = {
+    email: "",
+    first_name: "",
+    last_name: "",
+    phone: "",
+    role_name: "WAREHOUSE_STAFF",
+    password: "",
+  };
   const [form, setForm] = useState(blank);
   useEffect(() => {
     if (open) setForm(blank);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/api/v1/users", { body: { ...form, phone: form.phone || null } })),
+    mutationFn: () =>
+      unwrap(
+        api.POST("/api/v1/users", {
+          body: { ...form, phone: form.phone || null },
+        }),
+      ),
     onSuccess: (u) => {
       toast.success(`${u.first_name} ${u.last_name} added as ${humanize(u.role.name)}`);
       void qc.invalidateQueries({ queryKey: ["users"] });
@@ -144,7 +168,12 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
   };
   const changeRole = useMutation({
     mutationFn: ({ user, role }: { user: User; role: string }) =>
-      unwrap(api.PATCH("/api/v1/users/{user_id}/role", { params: { path: { user_id: user.id } }, body: { role_name: role } })),
+      unwrap(
+        api.PATCH("/api/v1/users/{user_id}/role", {
+          params: { path: { user_id: user.id } },
+          body: { role_name: role },
+        }),
+      ),
     onSuccess: (u) => {
       toast.success(`${u.first_name} is now ${humanize(u.role.name)}; their sessions were revoked`);
       refresh();
@@ -153,21 +182,27 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
 
   return (
     <>
-      <div className="grid gap-2 px-5 pb-3 sm:grid-cols-[1fr_12rem_10rem_auto]">
-        <Input aria-label="Search users" placeholder="Search name or email…" defaultValue={f.search} onChange={(e) => set({ search: e.target.value })} />
-        <Select aria-label="Role" value={f.role} onChange={(e) => set({ role: e.target.value })}>
-          <option value="">All roles</option>
-          {roles.data?.map((r) => (
-            <option key={r.id} value={r.name}>
-              {humanize(r.name)}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Status" value={f.active} onChange={(e) => set({ active: e.target.value })}>
-          <option value="">Any status</option>
-          <option value="true">active</option>
-          <option value="false">deactivated</option>
-        </Select>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3">
+        <FilterBar
+          className="flex-1"
+          isFiltered={Boolean(f.search || f.role || f.active)}
+          onClear={() => set({ search: "", role: "", active: "" })}
+        >
+          <SearchInput label="Search users" placeholder="Search name or email…" value={f.search} onSearch={(v) => set({ search: v })} />
+          <FilterSelect aria-label="Role" value={f.role} onChange={(e) => set({ role: e.target.value })}>
+            <option value="">All roles</option>
+            {roles.data?.map((r) => (
+              <option key={r.id} value={r.name}>
+                {humanize(r.name)}
+              </option>
+            ))}
+          </FilterSelect>
+          <FilterSelect aria-label="Status" value={f.active} onChange={(e) => set({ active: e.target.value })}>
+            <option value="">Any status</option>
+            <option value="true">Active</option>
+            <option value="false">Deactivated</option>
+          </FilterSelect>
+        </FilterBar>
         {canManage && (
           <Button onClick={() => setCreating(true)}>
             <Plus /> Add user
@@ -217,7 +252,7 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
                           <Lock className="size-3" /> locked
                         </Badge>
                       ) : (
-                        <Badge tone="success">active</Badge>
+                        <Badge tone="success">Active</Badge>
                       )}
                     </TD>
                     <TD className="text-right">
@@ -250,7 +285,13 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
               })}
             </TBody>
           </Table>
-          <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+          <Pagination
+            page={list.data.page}
+            limit={list.data.limit}
+            totalPages={list.data.total_pages}
+            total={list.data.total}
+            onPage={(p) => set({ page: String(p) })}
+          />
         </>
       )}
       <NewUser open={creating} onOpenChange={setCreating} />
@@ -264,7 +305,10 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
         confirmLabel={statusFor?.is_active ? "Deactivate" : "Reactivate"}
         onConfirm={async (reason) => {
           await unwrap(
-            api.PATCH("/api/v1/users/{user_id}/status", { params: { path: { user_id: statusFor!.id } }, body: { is_active: !statusFor!.is_active, reason } }),
+            api.PATCH("/api/v1/users/{user_id}/status", {
+              params: { path: { user_id: statusFor!.id } },
+              body: { is_active: !statusFor!.is_active, reason },
+            }),
           );
           toast.success("User status updated");
           refresh();
@@ -280,7 +324,11 @@ function RolesTab() {
   const qc = useQueryClient();
   const roles = useRoles();
   const canManage = useCan("role.manage");
-  const permissions = useQuery({ queryKey: ["permissions"], queryFn: () => unwrap(api.GET("/api/v1/permissions")), staleTime: Infinity });
+  const permissions = useQuery({
+    queryKey: ["permissions"],
+    queryFn: () => unwrap(api.GET("/api/v1/permissions")),
+    staleTime: Infinity,
+  });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Set<string>>(new Set());
   const [creating, setCreating] = useState(false);
@@ -304,7 +352,13 @@ function RolesTab() {
   const editable = canManage && selected && !selected.is_system;
 
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/api/v1/roles/{role_id}/permissions", { params: { path: { role_id: selected!.id } }, body: { permissions: [...draft].sort() } })),
+    mutationFn: () =>
+      unwrap(
+        api.PUT("/api/v1/roles/{role_id}/permissions", {
+          params: { path: { role_id: selected!.id } },
+          body: { permissions: [...draft].sort() },
+        }),
+      ),
     onSuccess: () => {
       toast.success("Permissions saved; affected users must sign in again");
       void qc.invalidateQueries({ queryKey: ["roles"] });
@@ -312,7 +366,15 @@ function RolesTab() {
   });
   const create = useMutation({
     mutationFn: () =>
-      unwrap(api.POST("/api/v1/roles", { body: { name: newRole.name.toUpperCase().replace(/\s+/g, "_"), description: newRole.description || null, permissions: [] } })),
+      unwrap(
+        api.POST("/api/v1/roles", {
+          body: {
+            name: newRole.name.toUpperCase().replace(/\s+/g, "_"),
+            description: newRole.description || null,
+            permissions: [],
+          },
+        }),
+      ),
     onSuccess: (r: Role) => {
       toast.success(`Role ${r.name} created`);
       setCreating(false);
@@ -322,7 +384,12 @@ function RolesTab() {
     },
   });
   const remove = useMutation({
-    mutationFn: (r: Role) => unwrap(api.DELETE("/api/v1/roles/{role_id}", { params: { path: { role_id: r.id } } })),
+    mutationFn: (r: Role) =>
+      unwrap(
+        api.DELETE("/api/v1/roles/{role_id}", {
+          params: { path: { role_id: r.id } },
+        }),
+      ),
     onSuccess: () => {
       toast.success("Role deleted");
       setSelectedId(null);
@@ -339,7 +406,10 @@ function RolesTab() {
             key={r.id}
             type="button"
             onClick={() => setSelectedId(r.id)}
-            className={cn("flex items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-accent", selected?.id === r.id && "bg-accent font-medium")}
+            className={cn(
+              "flex items-center justify-between rounded-md px-3 py-2 text-left text-sm hover:bg-accent",
+              selected?.id === r.id && "bg-accent font-medium",
+            )}
           >
             <span>{humanize(r.name)}</span>
             <span className="text-xs text-muted-foreground">{r.user_count}</span>
@@ -359,12 +429,18 @@ function RolesTab() {
                 {humanize(selected.name)} {selected.is_system && <Badge>system</Badge>}
               </CardTitle>
               <CardDescription>
-                {selected.description ?? "No description"} · {selected.user_count} user{selected.user_count === 1 ? "" : "s"} · {draft.size} permissions
+                {selected.description ?? "No description"} · {selected.user_count} user{selected.user_count === 1 ? "" : "s"} · {draft.size}{" "}
+                permissions
               </CardDescription>
             </div>
             {editable && (
               <div className="flex gap-2">
-                <Button variant="ghost" className="text-destructive" disabled={selected.user_count > 0} onClick={() => remove.mutate(selected)}>
+                <Button
+                  variant="ghost"
+                  className="text-destructive"
+                  disabled={selected.user_count > 0}
+                  onClick={() => remove.mutate(selected)}
+                >
                   Delete
                 </Button>
                 <Button disabled={!dirty} loading={save.isPending} onClick={() => save.mutate()}>

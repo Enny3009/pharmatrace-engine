@@ -17,7 +17,8 @@ import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, Ta
 import { api, unwrap } from "@/lib/api/client";
 import { Can } from "@/lib/auth";
 import { clean, useProducts, useSuppliers, useUrlState } from "@/lib/hooks";
-import { date, money } from "@/lib/utils";
+import { date, humanize, money } from "@/lib/utils";
+import { FilterBar, FilterSelect } from "@/components/ui/filter-bar";
 
 const DEFAULTS = { page: "1", status: "", supplier_id: "" };
 const STATUSES = ["DRAFT", "PENDING_APPROVAL", "APPROVED", "PARTIALLY_RECEIVED", "RECEIVED", "CANCELLED", "REJECTED"];
@@ -181,7 +182,7 @@ function CreatePoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
 }
 
 function PurchaseOrdersView() {
-  const [f, set] = useUrlState(DEFAULTS);
+  const [f, set, { isFiltered, reset }] = useUrlState(DEFAULTS);
   const [creating, setCreating] = useState(false);
   const suppliers = useSuppliers();
   const supplierName = (id: string) => suppliers.data?.items.find((s) => s.id === id)?.name ?? id.slice(0, 8);
@@ -204,29 +205,31 @@ function PurchaseOrdersView() {
         actions={
           <Can perm="purchase_order.create">
             <Button onClick={() => setCreating(true)}>
-              <Plus /> New PO
+              <Plus /> New purchase order
             </Button>
           </Can>
         }
       />
       <Card>
-        <CardHeader className="grid gap-2 sm:grid-cols-3">
-          <Select aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+        <CardHeader>
+          <FilterBar isFiltered={isFiltered} onClear={reset}>
+          <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
             <option value="">All statuses</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
-                {s.toLowerCase().replace(/_/g, " ")}
+                {humanize(s)}
               </option>
             ))}
-          </Select>
-          <Select aria-label="Supplier" value={f.supplier_id} onChange={(e) => set({ supplier_id: e.target.value })}>
+          </FilterSelect>
+          <FilterSelect aria-label="Supplier" value={f.supplier_id} onChange={(e) => set({ supplier_id: e.target.value })}>
             <option value="">All suppliers</option>
             {suppliers.data?.items.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
             ))}
-          </Select>
+          </FilterSelect>
+          </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
           {list.isLoading ? (
@@ -240,7 +243,7 @@ function PurchaseOrdersView() {
               <Table>
                 <THead>
                   <TR>
-                    <TH>PO</TH>
+                    <TH>PO number</TH>
                     <TH>Supplier</TH>
                     <TH>Status</TH>
                     <TH>Ordered</TH>
@@ -269,7 +272,7 @@ function PurchaseOrdersView() {
                   ))}
                 </TBody>
               </Table>
-              <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+              <Pagination page={list.data.page} limit={list.data.limit} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
             </>
           )}
         </CardContent>

@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/app/shell";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Select } from "@/components/ui/form-controls";
+import { FilterBar, FilterSelect } from "@/components/ui/filter-bar";
 import { EmptyState, ErrorState, Pagination, TableSkeleton } from "@/components/ui/table";
 import { api, unwrap } from "@/lib/api/client";
 import { clean, useUrlState } from "@/lib/hooks";
@@ -18,24 +18,39 @@ const DEFAULTS = { page: "1", unread: "", severity: "" };
 
 function NotificationsView() {
   const qc = useQueryClient();
-  const [f, set] = useUrlState(DEFAULTS);
+  const [f, set, { isFiltered, reset }] = useUrlState(DEFAULTS);
   const list = useQuery({
     queryKey: ["notifications", "list", f],
     queryFn: () =>
       unwrap(
         api.GET("/api/v1/notifications", {
           params: {
-            query: clean({ page: Number(f.page), limit: 25, unread_only: f.unread === "true" || undefined, severity: f.severity, sort_by: "created_at", sort_order: "desc" as const }),
+            query: clean({
+              page: Number(f.page),
+              limit: 25,
+              unread_only: f.unread === "true" || undefined,
+              severity: f.severity,
+              sort_by: "created_at",
+              sort_order: "desc" as const,
+            }),
           },
         }),
       ),
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["notifications"] });
   const markRead = useMutation({
-    mutationFn: (id: string) => unwrap(api.POST("/api/v1/notifications/{notification_id}/read", { params: { path: { notification_id: id } } })),
+    mutationFn: (id: string) =>
+      unwrap(
+        api.POST("/api/v1/notifications/{notification_id}/read", {
+          params: { path: { notification_id: id } },
+        }),
+      ),
     onSuccess: refresh,
   });
-  const markAll = useMutation({ mutationFn: () => unwrap(api.POST("/api/v1/notifications/read-all")), onSuccess: refresh });
+  const markAll = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/v1/notifications/read-all")),
+    onSuccess: refresh,
+  });
 
   return (
     <>
@@ -49,19 +64,21 @@ function NotificationsView() {
         }
       />
       <Card>
-        <CardHeader className="flex-row gap-2">
-          <Select aria-label="Read state" className="w-40" value={f.unread} onChange={(e) => set({ unread: e.target.value })}>
-            <option value="">All</option>
-            <option value="true">Unread only</option>
-          </Select>
-          <Select aria-label="Severity" className="w-40" value={f.severity} onChange={(e) => set({ severity: e.target.value })}>
-            <option value="">Any severity</option>
-            {["INFO", "WARNING", "CRITICAL"].map((s) => (
-              <option key={s} value={s}>
-                {s.toLowerCase()}
-              </option>
-            ))}
-          </Select>
+        <CardHeader>
+          <FilterBar isFiltered={isFiltered} onClear={reset}>
+            <FilterSelect aria-label="Read state" value={f.unread} onChange={(e) => set({ unread: e.target.value })}>
+              <option value="">Read and unread</option>
+              <option value="true">Unread only</option>
+            </FilterSelect>
+            <FilterSelect aria-label="Severity" value={f.severity} onChange={(e) => set({ severity: e.target.value })}>
+              <option value="">Any severity</option>
+              {["INFO", "WARNING", "CRITICAL"].map((s) => (
+                <option key={s} value={s}>
+                  {humanize(s)}
+                </option>
+              ))}
+            </FilterSelect>
+          </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
           {list.isLoading ? (
@@ -95,7 +112,13 @@ function NotificationsView() {
                   </li>
                 ))}
               </ul>
-              <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+              <Pagination
+                page={list.data.page}
+                limit={list.data.limit}
+                totalPages={list.data.total_pages}
+                total={list.data.total}
+                onPage={(p) => set({ page: String(p) })}
+              />
             </>
           )}
         </CardContent>

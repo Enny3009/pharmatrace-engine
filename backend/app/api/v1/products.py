@@ -139,7 +139,7 @@ async def update_product(
     hi = changes.get("max_temperature", product.max_temperature)
     if lo > hi:
         raise DomainError(
-            "min_temperature cannot be greater than max_temperature.",
+            "The minimum temperature cannot be higher than the maximum temperature.",
             code="INVALID_TEMPERATURE_RANGE",
         )
     await apply_update(

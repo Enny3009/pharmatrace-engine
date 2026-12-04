@@ -1,6 +1,6 @@
 import { addDays, format } from "date-fns";
 
-import { cn, daysUntil, humanize, qty, shortId } from "./utils";
+import { cn, daysUntil, humanize, label, qty, shortId } from "./utils";
 
 describe("qty", () => {
   it("renders API decimal strings without trailing noise", () => {
@@ -17,11 +17,18 @@ describe("qty", () => {
   });
 });
 
-describe("humanize", () => {
-  it("turns enum and dotted names into labels", () => {
-    expect(humanize("PENDING_APPROVAL")).toBe("Pending Approval");
-    expect(humanize("batch.released")).toBe("Batch Released");
-    expect(humanize(null)).toBe("-");
+describe("label", () => {
+  it("turns enum and dotted names into sentence-case labels", () => {
+    expect(label("PENDING_APPROVAL")).toBe("Pending approval");
+    expect(label("batch.released")).toBe("Batch released");
+    expect(label(null)).toBe("-");
+  });
+
+  it("keeps acronyms and reads temperature zones naturally", () => {
+    expect(label("PO_RECEIVED")).toBe("PO received");
+    expect(label("REFRIGERATED_2_8C")).toBe("Refrigerated (2–8 °C)");
+    expect(label("FROZEN_MINUS_20C")).toBe("Frozen (−20 °C)");
+    expect(humanize("QC_APPROVED")).toBe("QC approved");
   });
 });
 

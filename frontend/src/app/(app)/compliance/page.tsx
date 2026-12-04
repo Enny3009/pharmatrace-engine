@@ -11,9 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
+import { FilterBar, FilterSelect } from "@/components/ui/filter-bar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
-import { type Schemas, ApiError, api, unwrap } from "@/lib/api/client";
+import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { Can, useCan } from "@/lib/auth";
 import { clean, useUrlState, useUsers } from "@/lib/hooks";
 import { ago, dateTime, humanize, shortId } from "@/lib/utils";
@@ -48,7 +49,13 @@ const RULE_EXAMPLES: Record<string, string> = {
   LOW_STOCK: '{ "threshold": 100 }',
   QUARANTINE_TRANSFER_BLOCK: "{}",
 };
-const DEFAULTS = { tab: "incidents", page: "1", status: "", severity: "", incident_type: "" };
+const DEFAULTS = {
+  tab: "incidents",
+  page: "1",
+  status: "",
+  severity: "",
+  incident_type: "",
+};
 
 function useUserName() {
   const users = useUsers();
@@ -67,14 +74,26 @@ function useUserName() {
 function NewIncident({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
   const { users } = useUserName();
-  const blank = { incident_type: "BATCH_ISSUE" as (typeof INCIDENT_TYPES)[number], severity: "MEDIUM" as Severity, reference_type: "BATCH", reference_id: "", description: "", assigned_to: "" };
+  const blank = {
+    incident_type: "BATCH_ISSUE" as (typeof INCIDENT_TYPES)[number],
+    severity: "MEDIUM" as Severity,
+    reference_type: "BATCH",
+    reference_id: "",
+    description: "",
+    assigned_to: "",
+  };
   const [form, setForm] = useState(blank);
   useEffect(() => {
     if (open) setForm(blank);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/api/v1/compliance/incidents", { body: { ...form, assigned_to: form.assigned_to || null } })),
+    mutationFn: () =>
+      unwrap(
+        api.POST("/api/v1/compliance/incidents", {
+          body: { ...form, assigned_to: form.assigned_to || null },
+        }),
+      ),
     onSuccess: () => {
       toast.success("Incident raised");
       void qc.invalidateQueries({ queryKey: ["incidents"] });
@@ -93,11 +112,22 @@ function NewIncident({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
         >
           <DialogHeader>
             <DialogTitle>Raise compliance incident</DialogTitle>
-            <DialogDescription>Deviations, data-integrity issues and other GxP events. HIGH and CRITICAL notify compliance officers.</DialogDescription>
+            <DialogDescription>
+              Deviations, data-integrity issues and other GxP events. HIGH and CRITICAL notify compliance officers.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Type" htmlFor="inc-type">
-              <Select id="inc-type" value={form.incident_type} onChange={(e) => setForm({ ...form, incident_type: e.target.value as typeof form.incident_type })}>
+              <Select
+                id="inc-type"
+                value={form.incident_type}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    incident_type: e.target.value as typeof form.incident_type,
+                  })
+                }
+              >
                 {INCIDENT_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {humanize(t)}
@@ -109,14 +139,23 @@ function NewIncident({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
               <Select id="inc-sev" value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value as Severity })}>
                 {SEVERITIES.map((s) => (
                   <option key={s} value={s}>
-                    {s.toLowerCase()}
+                    {humanize(s)}
                   </option>
                 ))}
               </Select>
             </Field>
             <Field label="Related record type" htmlFor="inc-rt">
               <Select id="inc-rt" value={form.reference_type} onChange={(e) => setForm({ ...form, reference_type: e.target.value })}>
-                {["BATCH", "INVENTORY", "PURCHASE_ORDER", "GOODS_RECEIPT", "SUPPLIER", "TEMPERATURE_EXCURSION", "STORAGE_LOCATION", "OTHER"].map((t) => (
+                {[
+                  "BATCH",
+                  "INVENTORY",
+                  "PURCHASE_ORDER",
+                  "GOODS_RECEIPT",
+                  "SUPPLIER",
+                  "TEMPERATURE_EXCURSION",
+                  "STORAGE_LOCATION",
+                  "OTHER",
+                ].map((t) => (
                   <option key={t} value={t}>
                     {humanize(t)}
                   </option>
@@ -124,7 +163,13 @@ function NewIncident({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
               </Select>
             </Field>
             <Field label="Related record ID" htmlFor="inc-rid" hint="UUID of the batch, PO, etc.">
-              <Input id="inc-rid" value={form.reference_id} onChange={(e) => setForm({ ...form, reference_id: e.target.value.trim() })} required pattern="[0-9a-fA-F-]{36}" />
+              <Input
+                id="inc-rid"
+                value={form.reference_id}
+                onChange={(e) => setForm({ ...form, reference_id: e.target.value.trim() })}
+                required
+                pattern="[0-9a-fA-F-]{36}"
+              />
             </Field>
             <Field label="Assign to" htmlFor="inc-as">
               <Select id="inc-as" value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}>
@@ -138,7 +183,14 @@ function NewIncident({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             </Field>
           </div>
           <Field label="Description" htmlFor="inc-desc">
-            <Textarea id="inc-desc" rows={4} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} required minLength={10} />
+            <Textarea
+              id="inc-desc"
+              rows={4}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              required
+              minLength={10}
+            />
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -172,9 +224,19 @@ function IncidentDialog({ incident, onClose }: { incident: Incident | null; onCl
     mutationFn: async (kind: "assign" | "resolve" | "close") => {
       const path = { params: { path: { incident_id: incident!.id } } };
       if (kind === "assign")
-        return unwrap(api.POST("/api/v1/compliance/incidents/{incident_id}/assign", { ...path, body: { assigned_to: assignee, comments: comments || null } }));
+        return unwrap(
+          api.POST("/api/v1/compliance/incidents/{incident_id}/assign", {
+            ...path,
+            body: { assigned_to: assignee, comments: comments || null },
+          }),
+        );
       if (kind === "resolve")
-        return unwrap(api.POST("/api/v1/compliance/incidents/{incident_id}/resolve", { ...path, body: { resolution_notes: resolution } }));
+        return unwrap(
+          api.POST("/api/v1/compliance/incidents/{incident_id}/resolve", {
+            ...path,
+            body: { resolution_notes: resolution },
+          }),
+        );
       return unwrap(api.POST("/api/v1/compliance/incidents/{incident_id}/close", path));
     },
     onSuccess: (i) => {
@@ -228,7 +290,12 @@ function IncidentDialog({ incident, onClose }: { incident: Incident | null; onCl
                 <Field label="Note" htmlFor="ia-note">
                   <Input id="ia-note" value={comments} onChange={(e) => setComments(e.target.value)} />
                 </Field>
-                <Button variant="outline" disabled={!assignee} loading={act.isPending && act.variables === "assign"} onClick={() => act.mutate("assign")}>
+                <Button
+                  variant="outline"
+                  disabled={!assignee}
+                  loading={act.isPending && act.variables === "assign"}
+                  onClick={() => act.mutate("assign")}
+                >
                   Assign
                 </Button>
               </div>
@@ -240,7 +307,11 @@ function IncidentDialog({ incident, onClose }: { incident: Incident | null; onCl
             )}
             <DialogFooter>
               {canResolve && live && (
-                <Button disabled={resolution.trim().length < 10} loading={act.isPending && act.variables === "resolve"} onClick={() => act.mutate("resolve")}>
+                <Button
+                  disabled={resolution.trim().length < 10}
+                  loading={act.isPending && act.variables === "resolve"}
+                  onClick={() => act.mutate("resolve")}
+                >
                   Resolve
                 </Button>
               )}
@@ -267,7 +338,15 @@ function IncidentsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof 
       unwrap(
         api.GET("/api/v1/compliance/incidents", {
           params: {
-            query: clean({ page: Number(f.page), limit: 25, status: f.status, severity: f.severity, incident_type: f.incident_type, sort_by: "created_at", sort_order: "desc" as const }),
+            query: clean({
+              page: Number(f.page),
+              limit: 25,
+              status: f.status,
+              severity: f.severity,
+              incident_type: f.incident_type,
+              sort_by: "created_at",
+              sort_order: "desc" as const,
+            }),
           },
         }),
       ),
@@ -276,32 +355,35 @@ function IncidentsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3">
-        <div className="flex flex-wrap gap-2">
-          <Select aria-label="Status" className="w-40" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+        <FilterBar
+          isFiltered={Boolean(f.status || f.severity || f.incident_type)}
+          onClear={() => set({ status: "", severity: "", incident_type: "" })}
+        >
+          <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
             <option value="">Any status</option>
             {["OPEN", "ASSIGNED", "RESOLVED", "CLOSED"].map((s) => (
               <option key={s} value={s}>
-                {s.toLowerCase()}
+                {humanize(s)}
               </option>
             ))}
-          </Select>
-          <Select aria-label="Severity" className="w-40" value={f.severity} onChange={(e) => set({ severity: e.target.value })}>
+          </FilterSelect>
+          <FilterSelect aria-label="Severity" value={f.severity} onChange={(e) => set({ severity: e.target.value })}>
             <option value="">Any severity</option>
             {SEVERITIES.map((s) => (
               <option key={s} value={s}>
-                {s.toLowerCase()}
+                {humanize(s)}
               </option>
             ))}
-          </Select>
-          <Select aria-label="Type" className="w-56" value={f.incident_type} onChange={(e) => set({ incident_type: e.target.value })}>
+          </FilterSelect>
+          <FilterSelect aria-label="Type" value={f.incident_type} onChange={(e) => set({ incident_type: e.target.value })}>
             <option value="">Any type</option>
             {INCIDENT_TYPES.map((t) => (
               <option key={t} value={t}>
                 {humanize(t)}
               </option>
             ))}
-          </Select>
-        </div>
+          </FilterSelect>
+        </FilterBar>
         <Can perm="compliance.manage">
           <Button size="sm" onClick={() => setCreating(true)}>
             <Plus /> Raise incident
@@ -346,7 +428,13 @@ function IncidentsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof 
               ))}
             </TBody>
           </Table>
-          <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+          <Pagination
+            page={list.data.page}
+            limit={list.data.limit}
+            totalPages={list.data.total_pages}
+            total={list.data.total}
+            onPage={(p) => set({ page: String(p) })}
+          />
         </>
       )}
       <IncidentDialog incident={open} onClose={() => setOpen(null)} />
@@ -359,15 +447,33 @@ function IncidentsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof 
 
 function RuleForm({ rule, open, onOpenChange }: { rule: Rule | null; open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState({ name: "", description: "", rule_type: RULE_TYPES[0]!, severity: "MEDIUM" as Severity, configuration: RULE_EXAMPLES.TEMPERATURE_THRESHOLD! });
+  const [form, setForm] = useState({
+    name: "",
+    description: "",
+    rule_type: RULE_TYPES[0]!,
+    severity: "MEDIUM" as Severity,
+    configuration: RULE_EXAMPLES.TEMPERATURE_THRESHOLD!,
+  });
   const [jsonError, setJsonError] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
     setJsonError(null);
     setForm(
       rule
-        ? { name: rule.name, description: rule.description ?? "", rule_type: rule.rule_type as (typeof RULE_TYPES)[number], severity: rule.severity as Severity, configuration: JSON.stringify(rule.configuration, null, 2) }
-        : { name: "", description: "", rule_type: RULE_TYPES[0]!, severity: "MEDIUM", configuration: RULE_EXAMPLES.TEMPERATURE_THRESHOLD! },
+        ? {
+            name: rule.name,
+            description: rule.description ?? "",
+            rule_type: rule.rule_type as (typeof RULE_TYPES)[number],
+            severity: rule.severity as Severity,
+            configuration: JSON.stringify(rule.configuration, null, 2),
+          }
+        : {
+            name: "",
+            description: "",
+            rule_type: RULE_TYPES[0]!,
+            severity: "MEDIUM",
+            configuration: RULE_EXAMPLES.TEMPERATURE_THRESHOLD!,
+          },
     );
   }, [open, rule]);
 
@@ -377,10 +483,24 @@ function RuleForm({ rule, open, onOpenChange }: { rule: Rule | null; open: boole
         ? unwrap(
             api.PATCH("/api/v1/compliance/rules/{rule_id}", {
               params: { path: { rule_id: rule.id } },
-              body: { name: form.name, description: form.description || null, severity: form.severity, configuration },
+              body: {
+                name: form.name,
+                description: form.description || null,
+                severity: form.severity,
+                configuration,
+              },
             }),
           )
-        : unwrap(api.POST("/api/v1/compliance/rules", { body: { ...form, description: form.description || null, configuration, enabled: true } })),
+        : unwrap(
+            api.POST("/api/v1/compliance/rules", {
+              body: {
+                ...form,
+                description: form.description || null,
+                configuration,
+                enabled: true,
+              },
+            }),
+          ),
     onSuccess: () => {
       toast.success(rule ? "Rule updated" : "Rule created");
       void qc.invalidateQueries({ queryKey: ["rules"] });
@@ -420,7 +540,11 @@ function RuleForm({ rule, open, onOpenChange }: { rule: Rule | null; open: boole
                 disabled={!!rule}
                 onChange={(e) => {
                   const t = e.target.value as (typeof RULE_TYPES)[number];
-                  setForm({ ...form, rule_type: t, configuration: RULE_EXAMPLES[t] ?? "{}" });
+                  setForm({
+                    ...form,
+                    rule_type: t,
+                    configuration: RULE_EXAMPLES[t] ?? "{}",
+                  });
                 }}
               >
                 {RULE_TYPES.map((t) => (
@@ -434,7 +558,7 @@ function RuleForm({ rule, open, onOpenChange }: { rule: Rule | null; open: boole
               <Select id="r-sev" value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value as Severity })}>
                 {SEVERITIES.map((s) => (
                   <option key={s} value={s}>
-                    {s.toLowerCase()}
+                    {humanize(s)}
                   </option>
                 ))}
               </Select>
@@ -444,7 +568,13 @@ function RuleForm({ rule, open, onOpenChange }: { rule: Rule | null; open: boole
             </Field>
           </div>
           <Field label="Configuration (JSON)" htmlFor="r-conf" error={jsonError ?? undefined}>
-            <Textarea id="r-conf" rows={5} className="font-mono text-xs" value={form.configuration} onChange={(e) => setForm({ ...form, configuration: e.target.value })} />
+            <Textarea
+              id="r-conf"
+              rows={5}
+              className="font-mono text-xs"
+              value={form.configuration}
+              onChange={(e) => setForm({ ...form, configuration: e.target.value })}
+            />
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
@@ -463,26 +593,43 @@ function RuleForm({ rule, open, onOpenChange }: { rule: Rule | null; open: boole
 function RulesTab() {
   const qc = useQueryClient();
   const canManage = useCan("compliance.rules.manage");
-  const [form, setForm] = useState<{ open: boolean; rule: Rule | null }>({ open: false, rule: null });
-  const rules = useQuery({ queryKey: ["rules"], queryFn: () => unwrap(api.GET("/api/v1/compliance/rules")) });
+  const [form, setForm] = useState<{ open: boolean; rule: Rule | null }>({
+    open: false,
+    rule: null,
+  });
+  const rules = useQuery({
+    queryKey: ["rules"],
+    queryFn: () => unwrap(api.GET("/api/v1/compliance/rules")),
+  });
   const toggle = useMutation({
     mutationFn: (r: Rule) =>
       r.enabled
-        ? unwrap(api.POST("/api/v1/compliance/rules/{rule_id}/disable", { params: { path: { rule_id: r.id } } }))
-        : unwrap(api.POST("/api/v1/compliance/rules/{rule_id}/enable", { params: { path: { rule_id: r.id } } })),
+        ? unwrap(
+            api.POST("/api/v1/compliance/rules/{rule_id}/disable", {
+              params: { path: { rule_id: r.id } },
+            }),
+          )
+        : unwrap(
+            api.POST("/api/v1/compliance/rules/{rule_id}/enable", {
+              params: { path: { rule_id: r.id } },
+            }),
+          ),
     onSuccess: (r) => {
       toast.success(`${r.name} ${r.enabled ? "enabled" : "disabled"}`);
       void qc.invalidateQueries({ queryKey: ["rules"] });
     },
   });
   const remove = useMutation({
-    mutationFn: (r: Rule) => unwrap(api.DELETE("/api/v1/compliance/rules/{rule_id}", { params: { path: { rule_id: r.id } } })),
+    mutationFn: (r: Rule) =>
+      unwrap(
+        api.DELETE("/api/v1/compliance/rules/{rule_id}", {
+          params: { path: { rule_id: r.id } },
+        }),
+      ),
     onSuccess: () => {
       toast.success("Rule deleted");
       void qc.invalidateQueries({ queryKey: ["rules"] });
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Could not delete rule"),
-    meta: { silent: true },
   });
 
   return (
@@ -556,7 +703,10 @@ function ComplianceView() {
   const [f, set] = useUrlState(DEFAULTS);
   return (
     <>
-      <PageHeader title="Compliance" description="GxP incidents with assignment, CAPA resolution and closure, plus the automated rule set." />
+      <PageHeader
+        title="Compliance"
+        description="GxP incidents with assignment, CAPA resolution and closure, plus the automated rule set."
+      />
       <Card>
         <CardHeader>
           <Tabs value={f.tab} onValueChange={(v) => set({ tab: v })}>

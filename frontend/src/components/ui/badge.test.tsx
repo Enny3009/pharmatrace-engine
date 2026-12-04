@@ -3,16 +3,16 @@ import { render, screen } from "@testing-library/react";
 import { StatusBadge } from "./badge";
 
 describe("StatusBadge", () => {
-  it("renders a readable label", () => {
+  it("renders a readable sentence-case label", () => {
     render(<StatusBadge status="PENDING_APPROVAL" />);
-    expect(screen.getByText("pending approval")).toBeInTheDocument();
+    expect(screen.getByText("Pending approval")).toBeInTheDocument();
   });
 
   it("colours blocking states as danger and good states as success", () => {
     const { rerender } = render(<StatusBadge status="QUARANTINED" />);
-    expect(screen.getByText("quarantined").className).toMatch(/destructive/);
+    expect(screen.getByText("Quarantined").className).toMatch(/destructive/);
     rerender(<StatusBadge status="RELEASED" />);
-    expect(screen.getByText("released").className).toMatch(/success/);
+    expect(screen.getByText("Released").className).toMatch(/success/);
   });
 
   it("renders nothing without a status", () => {

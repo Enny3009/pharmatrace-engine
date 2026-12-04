@@ -15,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Skeleton, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { api, openPdf, unwrap } from "@/lib/api/client";
+import { toastError } from "@/lib/errors";
 import { useCan } from "@/lib/auth";
 import { useLabels } from "@/lib/hooks";
 import { date, dateTime, daysUntil, humanize, qty, shortId } from "@/lib/utils";
@@ -249,7 +250,7 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
                   )}
                   <Button
                     variant="outline"
-                    onClick={() => openPdf(`/api/v1/certificates/${id}/download`).catch((e) => toast.error(e.message))}
+                    onClick={() => openPdf(`/api/v1/certificates/${id}/download`).catch(toastError)}
                   >
                     <FileDown /> Open certificate (PDF)
                   </Button>

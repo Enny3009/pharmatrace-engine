@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form-controls";
 import { ApiError, api, unwrap } from "@/lib/api/client";
 import { signIn } from "@/lib/auth";
+import { errorText, friendlyValidationMessage } from "@/lib/errors";
 
 const schema = z
   .object({
@@ -32,6 +33,7 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
+    setError: setFieldError,
     formState: { errors, isSubmitting },
   } = useForm<Values>({ resolver: zodResolver(schema) });
 
@@ -43,7 +45,18 @@ export default function RegisterPage() {
       router.replace(res.ok ? "/dashboard" : "/login");
       router.refresh();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Registration failed.");
+      // Put the problem next to the field it concerns when we know which one that is.
+      if (e instanceof ApiError && e.code === "EMAIL_TAKEN") {
+        setFieldError("admin_email", { message: e.message });
+      } else if (e instanceof ApiError && e.code === "ORGANIZATION_EXISTS") {
+        setFieldError("license_number", { message: e.message });
+      } else if (e instanceof ApiError && Object.keys(e.fieldErrors).length) {
+        for (const [field, message] of Object.entries(e.fieldErrors)) {
+          if (field in schema.shape) setFieldError(field as keyof Values, { message: friendlyValidationMessage(message) });
+        }
+      } else {
+        setError(errorText(e));
+      }
     }
   }
 

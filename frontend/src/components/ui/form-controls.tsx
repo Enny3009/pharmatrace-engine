@@ -82,7 +82,9 @@ export function Field({
   className?: string;
 }) {
   return (
-    <div className={cn("grid gap-1.5", className)}>
+    // content-start: in a multi-column row, a neighbour's error message must not push this
+    // field's label and input down. min-w-0: a long value can't widen the column.
+    <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {error ? (

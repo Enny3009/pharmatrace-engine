@@ -9,11 +9,11 @@ import { KpiCard } from "@/components/app/kpi";
 import { PageHeader } from "@/components/app/shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select } from "@/components/ui/form-controls";
+import { FilterSelect } from "@/components/ui/filter-bar";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { api, unwrap } from "@/lib/api/client";
 import { clean, useUrlState } from "@/lib/hooks";
-import { ago, dateTime, shortId } from "@/lib/utils";
+import { ago, dateTime, humanize, shortId } from "@/lib/utils";
 
 const DEFAULTS = { page: "1", event_type: "" };
 
@@ -37,7 +37,19 @@ function OperationsView() {
   const dlq = useQuery({
     queryKey: ["ops", "dlq", f],
     queryFn: () =>
-      unwrap(api.GET("/api/v1/ops/dlq", { params: { query: clean({ page: Number(f.page), limit: 25, event_type: f.event_type, sort_by: "created_at", sort_order: "desc" as const }) } })),
+      unwrap(
+        api.GET("/api/v1/ops/dlq", {
+          params: {
+            query: clean({
+              page: Number(f.page),
+              limit: 25,
+              event_type: f.event_type,
+              sort_by: "created_at",
+              sort_order: "desc" as const,
+            }),
+          },
+        }),
+      ),
     refetchInterval: 15_000,
   });
 
@@ -45,14 +57,24 @@ function OperationsView() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ["ops"] });
 
   const replay = useMutation({
-    mutationFn: (id: string) => unwrap(api.POST("/api/v1/ops/dlq/{event_id}/replay", { params: { path: { event_id: id } } })),
+    mutationFn: (id: string) =>
+      unwrap(
+        api.POST("/api/v1/ops/dlq/{event_id}/replay", {
+          params: { path: { event_id: id } },
+        }),
+      ),
     onSuccess: (e) => {
       toast.success(`Re-queued ${e.event_type}`);
       refresh();
     },
   });
   const replayAll = useMutation({
-    mutationFn: (eventType: string) => unwrap(api.POST("/api/v1/ops/dlq/replay-all", { params: { query: { event_type: eventType } } })),
+    mutationFn: (eventType: string) =>
+      unwrap(
+        api.POST("/api/v1/ops/dlq/replay-all", {
+          params: { query: { event_type: eventType } },
+        }),
+      ),
     onSuccess: (r) => {
       toast.success(`Re-queued ${String((r as Record<string, unknown>).replayed ?? "all")} events`);
       refresh();
@@ -66,9 +88,27 @@ function OperationsView() {
     <>
       <PageHeader title="Operations" description="Transactional outbox health and the dead-letter queue for failed integration events." />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiCard label="Pending" value={(by.PENDING ?? 0).toLocaleString()} icon={Clock} loading={stats.isLoading} tone={(by.PENDING ?? 0) > 100 ? "warning" : undefined} />
-        <KpiCard label="Published" value={(by.PUBLISHED ?? by.PROCESSED ?? 0).toLocaleString()} icon={CheckCircle2} tone="success" loading={stats.isLoading} />
-        <KpiCard label="Dead-lettered" value={dead.toLocaleString()} icon={AlertOctagon} tone={dead ? "danger" : undefined} loading={stats.isLoading} />
+        <KpiCard
+          label="Pending"
+          value={(by.PENDING ?? 0).toLocaleString()}
+          icon={Clock}
+          loading={stats.isLoading}
+          tone={(by.PENDING ?? 0) > 100 ? "warning" : undefined}
+        />
+        <KpiCard
+          label="Published"
+          value={(by.PUBLISHED ?? by.PROCESSED ?? 0).toLocaleString()}
+          icon={CheckCircle2}
+          tone="success"
+          loading={stats.isLoading}
+        />
+        <KpiCard
+          label="Dead-lettered"
+          value={dead.toLocaleString()}
+          icon={AlertOctagon}
+          tone={dead ? "danger" : undefined}
+          loading={stats.isLoading}
+        />
         <KpiCard
           label="Oldest pending"
           value={seconds(stats.data?.oldest_pending_seconds)}
@@ -81,7 +121,7 @@ function OperationsView() {
       {stats.data && Object.keys(by).length > 0 && (
         <p className="mb-4 text-xs text-muted-foreground">
           {Object.entries(by)
-            .map(([k, v]) => `${k.toLowerCase()}: ${v}`)
+            .map(([k, v]) => `${humanize(k)}: ${v}`)
             .join(" · ")}
         </p>
       )}
@@ -93,14 +133,19 @@ function OperationsView() {
             <CardDescription>Events that exhausted their retries. Replay after fixing the downstream cause.</CardDescription>
           </div>
           <div className="flex gap-2">
-            <Select aria-label="Event type" className="w-56" value={f.event_type} onChange={(e) => set({ event_type: e.target.value })}>
+            <FilterSelect
+              aria-label="Event type"
+              className="sm:min-w-56"
+              value={f.event_type}
+              onChange={(e) => set({ event_type: e.target.value })}
+            >
               <option value="">All event types</option>
               {eventTypes.map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>
               ))}
-            </Select>
+            </FilterSelect>
             {f.event_type && (
               <Button variant="outline" loading={replayAll.isPending} onClick={() => replayAll.mutate(f.event_type)}>
                 <RotateCcw /> Replay all
@@ -168,7 +213,13 @@ function OperationsView() {
                   ))}
                 </TBody>
               </Table>
-              <Pagination page={dlq.data.page} totalPages={dlq.data.total_pages} total={dlq.data.total} onPage={(p) => set({ page: String(p) })} />
+              <Pagination
+                page={dlq.data.page}
+                limit={dlq.data.limit}
+                totalPages={dlq.data.total_pages}
+                total={dlq.data.total}
+                onPage={(p) => set({ page: String(p) })}
+              />
             </>
           )}
         </CardContent>

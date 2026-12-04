@@ -8,16 +8,16 @@ import { addDays, format } from "date-fns";
 import { PageHeader } from "@/components/app/shell";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/form-controls";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { api, unwrap } from "@/lib/api/client";
 import { clean, useLabels, useProducts, useUrlState } from "@/lib/hooks";
-import { date, daysUntil, qty } from "@/lib/utils";
+import { date, daysUntil, humanize, qty } from "@/lib/utils";
+import { FilterBar, FilterSelect, SearchInput } from "@/components/ui/filter-bar";
 
 const DEFAULTS = { page: "1", quality_status: "", release_status: "", product_id: "", batch_number: "", expiry: "" };
 
 function BatchesView() {
-  const [f, set] = useUrlState(DEFAULTS);
+  const [f, set, { isFiltered, reset }] = useUrlState(DEFAULTS);
   const products = useProducts();
   const { productLabel } = useLabels();
   // "Expires within N days" = from today up to today + N. Already-expired lots have their own
@@ -54,40 +54,37 @@ function BatchesView() {
     <>
       <PageHeader title="Batches" description="Lot master data, quality status and release state for every received batch." />
       <Card>
-        <CardHeader className="grid gap-2 sm:grid-cols-5">
-          <Input
-            aria-label="Search batch number"
-            placeholder="Batch number…"
-            defaultValue={f.batch_number}
-            onChange={(e) => set({ batch_number: e.target.value })}
-          />
-          <Select aria-label="Product" value={f.product_id} onChange={(e) => set({ product_id: e.target.value })}>
+        <CardHeader>
+          <FilterBar isFiltered={isFiltered} onClear={reset}>
+          <SearchInput label="Search batch number" placeholder="Batch number…" value={f.batch_number} onSearch={(v) => set({ batch_number: v })} />
+          <FilterSelect aria-label="Product" value={f.product_id} onChange={(e) => set({ product_id: e.target.value })}>
             <option value="">All products</option>
             {products.data?.items.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.sku}
               </option>
             ))}
-          </Select>
-          <Select aria-label="Quality status" value={f.quality_status} onChange={(e) => set({ quality_status: e.target.value })}>
+          </FilterSelect>
+          <FilterSelect aria-label="Quality status" value={f.quality_status} onChange={(e) => set({ quality_status: e.target.value })}>
             <option value="">Any quality status</option>
             {["PENDING", "APPROVED", "QUARANTINED", "REJECTED", "RECALLED", "EXPIRED"].map((s) => (
               <option key={s} value={s}>
-                {s.toLowerCase()}
+                {humanize(s)}
               </option>
             ))}
-          </Select>
-          <Select aria-label="Release status" value={f.release_status} onChange={(e) => set({ release_status: e.target.value })}>
+          </FilterSelect>
+          <FilterSelect aria-label="Release status" value={f.release_status} onChange={(e) => set({ release_status: e.target.value })}>
             <option value="">Any release status</option>
-            <option value="RELEASED">released</option>
-            <option value="UNRELEASED">unreleased</option>
-          </Select>
-          <Select aria-label="Expiry window" value={f.expiry} onChange={(e) => set({ expiry: e.target.value })}>
+            <option value="RELEASED">Released</option>
+            <option value="UNRELEASED">Unreleased</option>
+          </FilterSelect>
+          <FilterSelect aria-label="Expiry window" value={f.expiry} onChange={(e) => set({ expiry: e.target.value })}>
             <option value="">Any expiry</option>
             <option value="7">Expires within 7 days</option>
             <option value="30">Expires within 30 days</option>
             <option value="90">Expires within 90 days</option>
-          </Select>
+          </FilterSelect>
+          </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
           {list.isLoading ? (
@@ -143,7 +140,7 @@ function BatchesView() {
                   })}
                 </TBody>
               </Table>
-              <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+              <Pagination page={list.data.page} limit={list.data.limit} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
             </>
           )}
         </CardContent>

@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input, Select } from "@/components/ui/form-controls";
 import { EmptyState, ErrorState, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, download, unwrap } from "@/lib/api/client";
+import { toastError } from "@/lib/errors";
 import { useCan } from "@/lib/auth";
 import { clean, useProducts, useSuppliers, useUrlState, useWarehouses } from "@/lib/hooks";
 import { ago, cn, dateTime, humanize } from "@/lib/utils";
@@ -79,9 +80,7 @@ function ExportsPanel() {
                         variant="ghost"
                         aria-label="Download"
                         onClick={() =>
-                          download(`/api/v1/reports/exports/${j.id}/download`, `${j.report_type.toLowerCase()}.${j.file_format.toLowerCase()}`).catch((e: Error) =>
-                            toast.error(e.message),
-                          )
+                          download(`/api/v1/reports/exports/${j.id}/download`, `${j.report_type.toLowerCase()}.${j.file_format.toLowerCase()}`).catch(toastError)
                         }
                       >
                         <Download />

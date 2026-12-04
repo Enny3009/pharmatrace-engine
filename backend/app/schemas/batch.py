@@ -36,7 +36,7 @@ class BatchCreate(BaseModel):
     @model_validator(mode="after")
     def _dates(self) -> "BatchCreate":
         if self.expiry_date <= self.manufacturing_date:
-            raise ValueError("expiry_date must be after manufacturing_date")
+            raise ValueError("The expiry date must be after the manufacturing date.")
         return self
 
 

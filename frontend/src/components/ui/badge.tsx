@@ -1,7 +1,7 @@
 import { type VariantProps, cva } from "class-variance-authority";
 import * as React from "react";
 
-import { cn } from "@/lib/utils";
+import { cn, label } from "@/lib/utils";
 
 const badgeVariants = cva(
   "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
@@ -82,10 +82,9 @@ const STATUS_TONES: Record<string, Tone> = {
 
 export function StatusBadge({ status, className }: { status: string | null | undefined; className?: string }) {
   if (!status) return null;
-  const label = status.replace(/_/g, " ").toLowerCase();
   return (
-    <Badge tone={STATUS_TONES[status] ?? "neutral"} className={cn("capitalize", className)}>
-      {label}
+    <Badge tone={STATUS_TONES[status] ?? "neutral"} className={className}>
+      {label(status)}
     </Badge>
   );
 }

@@ -34,7 +34,22 @@ export function useUrlState<T extends Record<string, string>>(defaults: T) {
     [params, router, pathname, defaults],
   );
 
-  return [state, set] as const;
+  /** Keys that describe where you are (page, selected row, tab), not what you filtered by. */
+  const NAV_KEYS = ["page", "selected", "tab"];
+  const isFiltered = React.useMemo(
+    () => Object.keys(defaults).some((k) => !NAV_KEYS.includes(k) && state[k] !== defaults[k]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, defaults],
+  );
+  const reset = React.useCallback(() => {
+    const next = new URLSearchParams(params.toString());
+    for (const k of Object.keys(defaults)) if (!NAV_KEYS.includes(k)) next.delete(k);
+    next.delete("page");
+    router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params, router, pathname, defaults]);
+
+  return [state, set, { isFiltered, reset }] as const;
 }
 
 /** Strips empty filter values so they are not sent as query params. */

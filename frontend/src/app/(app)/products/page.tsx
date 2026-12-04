@@ -11,6 +11,7 @@ import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FilterBar, FilterSelect, SearchInput } from "@/components/ui/filter-bar";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
@@ -147,7 +148,7 @@ function ProductForm({ product, open, onOpenChange }: { product: Product | null;
             <DialogTitle>{product ? `Edit ${product.sku}` : "New product"}</DialogTitle>
             <DialogDescription>Storage requirements drive put-away validation, transfer checks and cold-chain alerts.</DialogDescription>
           </DialogHeader>
-          <div className="grid max-h-[60vh] gap-3 overflow-y-auto pr-1 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-3">
             <Field label="SKU" htmlFor="p-sku">
               <Input {...text("sku")} required disabled={!!product} />
             </Field>
@@ -243,7 +244,17 @@ function ProductForm({ product, open, onOpenChange }: { product: Product | null;
   );
 }
 
-function ProductsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFAULTS>) => void }) {
+function ProductsTab({
+  f,
+  set,
+  isFiltered,
+  reset,
+}: {
+  f: typeof DEFAULTS;
+  set: (p: Partial<typeof DEFAULTS>) => void;
+  isFiltered: boolean;
+  reset: () => void;
+}) {
   const qc = useQueryClient();
   const categories = useCategories(true);
   const canManage = useCan("product.manage");
@@ -271,29 +282,31 @@ function ProductsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
 
   return (
     <>
-      <div className="grid gap-2 px-5 pb-3 sm:grid-cols-[1fr_10rem_12rem_14rem_auto]">
-        <Input aria-label="Search" placeholder="Search SKU, name, generic or brand…" defaultValue={f.search} onChange={(e) => set({ search: e.target.value })} />
-        <Select aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
-          <option value="ACTIVE">active</option>
-          <option value="INACTIVE">inactive</option>
-          <option value="ALL">all</option>
-        </Select>
-        <Select aria-label="Category" value={f.category_id} onChange={(e) => set({ category_id: e.target.value })}>
-          <option value="">All categories</option>
-          {categories.data?.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-        <Select aria-label="Storage" value={f.storage_type} onChange={(e) => set({ storage_type: e.target.value })}>
-          <option value="">Any storage</option>
-          {ZONES.map((z) => (
-            <option key={z} value={z}>
-              {humanize(z)}
-            </option>
-          ))}
-        </Select>
+      <div className="flex flex-wrap items-start gap-2 px-5 pb-3">
+        <FilterBar isFiltered={isFiltered} onClear={reset} className="flex-1">
+          <SearchInput placeholder="Search SKU, name, generic or brand…" value={f.search} onSearch={(v) => set({ search: v })} />
+          <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+            <option value="ACTIVE">Active products</option>
+            <option value="INACTIVE">Inactive products</option>
+            <option value="ALL">All products</option>
+          </FilterSelect>
+          <FilterSelect aria-label="Category" value={f.category_id} onChange={(e) => set({ category_id: e.target.value })}>
+            <option value="">All categories</option>
+            {categories.data?.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </FilterSelect>
+          <FilterSelect aria-label="Storage" value={f.storage_type} onChange={(e) => set({ storage_type: e.target.value })}>
+            <option value="">Any storage condition</option>
+            {ZONES.map((z) => (
+              <option key={z} value={z}>
+                {humanize(z)}
+              </option>
+            ))}
+          </FilterSelect>
+        </FilterBar>
         {canManage && (
           <Button onClick={() => setForm({ open: true, product: null })}>
             <Plus /> New product
@@ -365,7 +378,7 @@ function ProductsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
               ))}
             </TBody>
           </Table>
-          <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+          <Pagination page={list.data.page} limit={list.data.limit} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
         </>
       )}
       <ProductForm product={form.product} open={form.open} onOpenChange={(o) => setForm((s) => ({ ...s, open: o }))} />
@@ -458,7 +471,7 @@ function CategoriesTab() {
               <TR key={c.id}>
                 <TD className="font-medium">{c.name}</TD>
                 <TD className="text-sm text-muted-foreground">{c.description ?? "-"}</TD>
-                <TD>{c.status === "ACTIVE" ? <Badge tone="success">active</Badge> : <Badge>inactive</Badge>}</TD>
+                <TD>{c.status === "ACTIVE" ? <Badge tone="success">Active</Badge> : <Badge>Inactive</Badge>}</TD>
                 <TD className="text-right">
                   <Can perm="product.manage">
                     <Button size="sm" variant="ghost" onClick={() => setEditing(c)}>
@@ -511,7 +524,7 @@ function CategoriesTab() {
 }
 
 function ProductsView() {
-  const [f, set] = useUrlState(DEFAULTS);
+  const [f, set, { isFiltered, reset }] = useUrlState(DEFAULTS);
   return (
     <>
       <PageHeader title="Products" description="Product master data: identification, dosage form and storage requirements." />
@@ -524,7 +537,7 @@ function ProductsView() {
             </TabsList>
           </Tabs>
         </CardHeader>
-        <CardContent className="p-0">{f.tab === "products" ? <ProductsTab f={f} set={set} /> : <CategoriesTab />}</CardContent>
+        <CardContent className="p-0">{f.tab === "products" ? <ProductsTab f={f} set={set} isFiltered={isFiltered} reset={reset} /> : <CategoriesTab />}</CardContent>
       </Card>
     </>
   );

@@ -23,11 +23,11 @@ class _TemperatureBounds(BaseModel):
         lo = getattr(self, "min_temperature", None)
         hi = getattr(self, "max_temperature", None)
         if lo is not None and hi is not None and lo > hi:
-            raise ValueError("min_temperature cannot be greater than max_temperature")
+            raise ValueError("The minimum temperature cannot be higher than the maximum temperature.")
         mx = getattr(self, "maximum_stock_level", None)
         ro = getattr(self, "reorder_level", None)
         if mx is not None and ro is not None and mx < ro:
-            raise ValueError("maximum_stock_level cannot be below reorder_level")
+            raise ValueError("The maximum stock level cannot be below the reorder level.")
         return self
 
 

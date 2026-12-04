@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, Input } from "@/components/ui/form-controls";
 import { ApiError, api, unwrap } from "@/lib/api/client";
+import { errorText } from "@/lib/errors";
 import { useMe } from "@/lib/auth";
 import { dateTime, humanize } from "@/lib/utils";
 
@@ -111,7 +112,7 @@ function Password() {
     },
     onError: (e) => {
       if (e instanceof ApiError && e.fieldErrors.new_password) form.setError("new_password", { message: e.fieldErrors.new_password });
-      else form.setError("current_password", { message: e instanceof ApiError ? e.message : "Could not change password" });
+      else form.setError("current_password", { message: errorText(e) });
     },
   });
 

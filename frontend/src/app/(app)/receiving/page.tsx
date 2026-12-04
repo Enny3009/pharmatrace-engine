@@ -7,16 +7,16 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/app/shell";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Select } from "@/components/ui/form-controls";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { api, unwrap } from "@/lib/api/client";
 import { clean, useUrlState, useWarehouses } from "@/lib/hooks";
-import { dateTime, qty } from "@/lib/utils";
+import { dateTime, humanize, qty } from "@/lib/utils";
+import { FilterBar, FilterSelect } from "@/components/ui/filter-bar";
 
 const DEFAULTS = { page: "1", status: "", warehouse_id: "" };
 
 function ReceivingView() {
-  const [f, set] = useUrlState(DEFAULTS);
+  const [f, set, { isFiltered, reset }] = useUrlState(DEFAULTS);
   const warehouses = useWarehouses("all");
   const whCode = (id: string) => warehouses.data?.items.find((w) => w.id === id)?.code ?? id.slice(0, 8);
 
@@ -46,23 +46,25 @@ function ReceivingView() {
         description="Goods receipts logged against approved purchase orders. Receive from a PO's page; QA inspects and accepts here."
       />
       <Card>
-        <CardHeader className="grid gap-2 sm:grid-cols-3">
-          <Select aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+        <CardHeader>
+          <FilterBar isFiltered={isFiltered} onClear={reset}>
+          <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
             <option value="">All statuses</option>
             {["PENDING", "INSPECTED", "ACCEPTED", "PARTIALLY_ACCEPTED", "REJECTED"].map((s) => (
               <option key={s} value={s}>
-                {s.toLowerCase().replace(/_/g, " ")}
+                {humanize(s)}
               </option>
             ))}
-          </Select>
-          <Select aria-label="Warehouse" value={f.warehouse_id} onChange={(e) => set({ warehouse_id: e.target.value })}>
+          </FilterSelect>
+          <FilterSelect aria-label="Warehouse" value={f.warehouse_id} onChange={(e) => set({ warehouse_id: e.target.value })}>
             <option value="">All warehouses</option>
             {warehouses.data?.items.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.code} · {w.name}
               </option>
             ))}
-          </Select>
+          </FilterSelect>
+          </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
           {list.isLoading ? (
@@ -103,7 +105,7 @@ function ReceivingView() {
                   ))}
                 </TBody>
               </Table>
-              <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+              <Pagination page={list.data.page} limit={list.data.limit} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
             </>
           )}
         </CardContent>

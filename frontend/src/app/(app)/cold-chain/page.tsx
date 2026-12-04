@@ -12,16 +12,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
+import { FilterBar, FilterSelect } from "@/components/ui/filter-bar";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { Can, useCan } from "@/lib/auth";
 import { clean, useLabels, useLocationOptions, useUrlState } from "@/lib/hooks";
-import { ago, cn, dateTime, qty } from "@/lib/utils";
+import { ago, cn, dateTime, humanize, qty } from "@/lib/utils";
 
 type Excursion = Schemas["TemperatureExcursionRead"];
 type Device = Schemas["TemperatureDeviceRead"];
-const DEFAULTS = { tab: "excursions", page: "1", status: "", severity: "", location_id: "" };
+const DEFAULTS = {
+  tab: "excursions",
+  page: "1",
+  status: "",
+  severity: "",
+  location_id: "",
+};
 
 function duration(seconds: number) {
   if (seconds < 60) return `${seconds}s`;
@@ -47,16 +54,26 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
   const records = useQuery({
     queryKey: ["excursions", excursion?.id, "records"],
     queryFn: () =>
-      unwrap(api.GET("/api/v1/temperature/excursions/{excursion_id}/records", { params: { path: { excursion_id: excursion!.id } } })),
+      unwrap(
+        api.GET("/api/v1/temperature/excursions/{excursion_id}/records", {
+          params: { path: { excursion_id: excursion!.id } },
+        }),
+      ),
     enabled: !!excursion,
   });
 
   const act = useMutation({
     mutationFn: async (kind: "investigate" | "resolve" | "close") => {
       const path = { params: { path: { excursion_id: excursion!.id } } };
-      if (kind === "investigate") return unwrap(api.POST("/api/v1/temperature/excursions/{excursion_id}/investigate", { ...path, body: { notes } }));
+      if (kind === "investigate")
+        return unwrap(api.POST("/api/v1/temperature/excursions/{excursion_id}/investigate", { ...path, body: { notes } }));
       if (kind === "resolve")
-        return unwrap(api.POST("/api/v1/temperature/excursions/{excursion_id}/resolve", { ...path, body: { resolution, product_impact: impact } }));
+        return unwrap(
+          api.POST("/api/v1/temperature/excursions/{excursion_id}/resolve", {
+            ...path,
+            body: { resolution, product_impact: impact },
+          }),
+        );
       return unwrap(api.POST("/api/v1/temperature/excursions/{excursion_id}/close", path));
     },
     onSuccess: (e) => {
@@ -67,7 +84,10 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
   });
 
   const e = excursion;
-  const data = (records.data ?? []).map((r) => ({ t: dateTime(r.recorded_at), temp: Number(r.temperature) }));
+  const data = (records.data ?? []).map((r) => ({
+    t: dateTime(r.recorded_at),
+    temp: Number(r.temperature),
+  }));
 
   return (
     <Dialog open={!!e} onOpenChange={(o) => !o && onClose()}>
@@ -96,7 +116,13 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
                     <ReferenceLine y={Number(e.allowed_minimum)} stroke="var(--info)" strokeDasharray="4 4" />
                     <XAxis dataKey="t" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} minTickGap={40} />
                     <YAxis unit="°" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} domain={["auto", "auto"]} />
-                    <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8 }} />
+                    <Tooltip
+                      contentStyle={{
+                        background: "var(--card)",
+                        border: "1px solid var(--border)",
+                        borderRadius: 8,
+                      }}
+                    />
                     <Line type="monotone" dataKey="temp" name="°C" stroke="var(--primary)" strokeWidth={2} />
                   </LineChart>
                 </ResponsiveContainer>
@@ -112,8 +138,17 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
             )}
 
             {canResolve && e.status === "OPEN" && (
-              <Field label="Start investigation" htmlFor="ex-notes" hint="Affected stock stays on quarantine hold while the excursion is open.">
-                <Textarea id="ex-notes" value={notes} onChange={(ev) => setNotes(ev.target.value)} placeholder="Initial assessment, door logs, HVAC status…" />
+              <Field
+                label="Start investigation"
+                htmlFor="ex-notes"
+                hint="Affected stock stays on quarantine hold while the excursion is open."
+              >
+                <Textarea
+                  id="ex-notes"
+                  value={notes}
+                  onChange={(ev) => setNotes(ev.target.value)}
+                  placeholder="Initial assessment, door logs, HVAC status…"
+                />
               </Field>
             )}
             {canResolve && (e.status === "OPEN" || e.status === "INVESTIGATING") && (
@@ -132,12 +167,21 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
             )}
             <DialogFooter>
               {canResolve && e.status === "OPEN" && (
-                <Button variant="outline" disabled={notes.trim().length < 5} loading={act.isPending && act.variables === "investigate"} onClick={() => act.mutate("investigate")}>
+                <Button
+                  variant="outline"
+                  disabled={notes.trim().length < 5}
+                  loading={act.isPending && act.variables === "investigate"}
+                  onClick={() => act.mutate("investigate")}
+                >
                   Start investigation
                 </Button>
               )}
               {canResolve && (e.status === "OPEN" || e.status === "INVESTIGATING") && (
-                <Button disabled={resolution.trim().length < 5} loading={act.isPending && act.variables === "resolve"} onClick={() => act.mutate("resolve")}>
+                <Button
+                  disabled={resolution.trim().length < 5}
+                  loading={act.isPending && act.variables === "resolve"}
+                  onClick={() => act.mutate("resolve")}
+                >
                   Resolve
                 </Button>
               )}
@@ -163,7 +207,15 @@ function ExcursionsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof
       unwrap(
         api.GET("/api/v1/temperature/excursions", {
           params: {
-            query: clean({ page: Number(f.page), limit: 25, status: f.status, severity: f.severity, location_id: f.location_id, sort_by: "started_at", sort_order: "desc" as const }),
+            query: clean({
+              page: Number(f.page),
+              limit: 25,
+              status: f.status,
+              severity: f.severity,
+              location_id: f.location_id,
+              sort_by: "started_at",
+              sort_order: "desc" as const,
+            }),
           },
         }),
       ),
@@ -172,24 +224,24 @@ function ExcursionsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof
 
   return (
     <>
-      <div className="flex flex-wrap gap-2 px-5 pb-3">
-        <Select aria-label="Status" className="w-44" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+      <FilterBar className="px-5 pb-3" isFiltered={Boolean(f.status || f.severity)} onClear={() => set({ status: "", severity: "" })}>
+        <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
           <option value="">Any status</option>
           {["OPEN", "INVESTIGATING", "RESOLVED", "CLOSED"].map((s) => (
             <option key={s} value={s}>
-              {s.toLowerCase()}
+              {humanize(s)}
             </option>
           ))}
-        </Select>
-        <Select aria-label="Severity" className="w-44" value={f.severity} onChange={(e) => set({ severity: e.target.value })}>
+        </FilterSelect>
+        <FilterSelect aria-label="Severity" value={f.severity} onChange={(e) => set({ severity: e.target.value })}>
           <option value="">Any severity</option>
           {["LOW", "MEDIUM", "HIGH", "CRITICAL"].map((s) => (
             <option key={s} value={s}>
-              {s.toLowerCase()}
+              {humanize(s)}
             </option>
           ))}
-        </Select>
-      </div>
+        </FilterSelect>
+      </FilterBar>
       {list.isLoading ? (
         <TableSkeleton />
       ) : list.isError ? (
@@ -230,7 +282,13 @@ function ExcursionsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof
               ))}
             </TBody>
           </Table>
-          <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+          <Pagination
+            page={list.data.page}
+            limit={list.data.limit}
+            totalPages={list.data.total_pages}
+            total={list.data.total}
+            onPage={(p) => set({ page: String(p) })}
+          />
         </>
       )}
       <ExcursionDialog excursion={open} onClose={() => setOpen(null)} />
@@ -275,16 +333,44 @@ function SecretDialog({ device, onClose }: { device: Schemas["TemperatureDeviceW
   );
 }
 
-function DeviceForm({ device, open, onOpenChange, onSecret }: { device: Device | null; open: boolean; onOpenChange: (o: boolean) => void; onSecret: (d: Schemas["TemperatureDeviceWithSecret"]) => void }) {
+function DeviceForm({
+  device,
+  open,
+  onOpenChange,
+  onSecret,
+}: {
+  device: Device | null;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onSecret: (d: Schemas["TemperatureDeviceWithSecret"]) => void;
+}) {
   const qc = useQueryClient();
   const locations = useLocationOptions();
-  const [form, setForm] = useState({ storage_location_id: "", device_identifier: "", name: "", min_temperature: "2", max_temperature: "8" });
+  const [form, setForm] = useState({
+    storage_location_id: "",
+    device_identifier: "",
+    name: "",
+    min_temperature: "2",
+    max_temperature: "8",
+  });
   useEffect(() => {
     if (open)
       setForm(
         device
-          ? { storage_location_id: device.storage_location_id, device_identifier: device.device_identifier, name: device.name ?? "", min_temperature: String(Number(device.min_temperature)), max_temperature: String(Number(device.max_temperature)) }
-          : { storage_location_id: "", device_identifier: "", name: "", min_temperature: "2", max_temperature: "8" },
+          ? {
+              storage_location_id: device.storage_location_id,
+              device_identifier: device.device_identifier,
+              name: device.name ?? "",
+              min_temperature: String(Number(device.min_temperature)),
+              max_temperature: String(Number(device.max_temperature)),
+            }
+          : {
+              storage_location_id: "",
+              device_identifier: "",
+              name: "",
+              min_temperature: "2",
+              max_temperature: "8",
+            },
       );
   }, [open, device]);
 
@@ -294,10 +380,20 @@ function DeviceForm({ device, open, onOpenChange, onSecret }: { device: Device |
         ? unwrap(
             api.PATCH("/api/v1/temperature/devices/{device_id}", {
               params: { path: { device_id: device.id } },
-              body: { name: form.name || null, storage_location_id: form.storage_location_id, min_temperature: form.min_temperature, max_temperature: form.max_temperature, rotate_api_key: false },
+              body: {
+                name: form.name || null,
+                storage_location_id: form.storage_location_id,
+                min_temperature: form.min_temperature,
+                max_temperature: form.max_temperature,
+                rotate_api_key: false,
+              },
             }),
           )
-        : unwrap(api.POST("/api/v1/temperature/devices", { body: { ...form, name: form.name || null } })),
+        : unwrap(
+            api.POST("/api/v1/temperature/devices", {
+              body: { ...form, name: form.name || null },
+            }),
+          ),
     onSuccess: (d) => {
       void qc.invalidateQueries({ queryKey: ["devices"] });
       onOpenChange(false);
@@ -321,27 +417,52 @@ function DeviceForm({ device, open, onOpenChange, onSecret }: { device: Device |
             <DialogDescription>Readings outside the range open an excursion and place stock at the location on hold.</DialogDescription>
           </DialogHeader>
           <Field label="Location" htmlFor="dev-loc">
-            <Select id="dev-loc" value={form.storage_location_id} onChange={(e) => setForm({ ...form, storage_location_id: e.target.value })} required>
+            <Select
+              id="dev-loc"
+              value={form.storage_location_id}
+              onChange={(e) => setForm({ ...form, storage_location_id: e.target.value })}
+              required
+            >
               <option value="">Select location…</option>
               {locations.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.label} ({l.zone.toLowerCase()})
+                  {l.label} · {humanize(l.zone)}
                 </option>
               ))}
             </Select>
           </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Device identifier" htmlFor="dev-id">
-              <Input id="dev-id" value={form.device_identifier} disabled={!!device} onChange={(e) => setForm({ ...form, device_identifier: e.target.value })} required />
+              <Input
+                id="dev-id"
+                value={form.device_identifier}
+                disabled={!!device}
+                onChange={(e) => setForm({ ...form, device_identifier: e.target.value })}
+                required
+              />
             </Field>
             <Field label="Display name" htmlFor="dev-name">
               <Input id="dev-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>
             <Field label="Min °C" htmlFor="dev-min">
-              <Input id="dev-min" type="number" step="0.1" value={form.min_temperature} onChange={(e) => setForm({ ...form, min_temperature: e.target.value })} required />
+              <Input
+                id="dev-min"
+                type="number"
+                step="0.1"
+                value={form.min_temperature}
+                onChange={(e) => setForm({ ...form, min_temperature: e.target.value })}
+                required
+              />
             </Field>
             <Field label="Max °C" htmlFor="dev-max">
-              <Input id="dev-max" type="number" step="0.1" value={form.max_temperature} onChange={(e) => setForm({ ...form, max_temperature: e.target.value })} required />
+              <Input
+                id="dev-max"
+                type="number"
+                step="0.1"
+                value={form.max_temperature}
+                onChange={(e) => setForm({ ...form, max_temperature: e.target.value })}
+                required
+              />
             </Field>
           </div>
           <DialogFooter>
@@ -362,7 +483,10 @@ function DevicesTab() {
   const qc = useQueryClient();
   const { locationLabel } = useLabels();
   const canManage = useCan("temperature.manage");
-  const [form, setForm] = useState<{ open: boolean; device: Device | null }>({ open: false, device: null });
+  const [form, setForm] = useState<{ open: boolean; device: Device | null }>({
+    open: false,
+    device: null,
+  });
   const [secret, setSecret] = useState<Schemas["TemperatureDeviceWithSecret"] | null>(null);
   const devices = useQuery({
     queryKey: ["devices"],
@@ -371,11 +495,21 @@ function DevicesTab() {
   });
   const rotate = useMutation({
     mutationFn: (d: Device) =>
-      unwrap(api.PATCH("/api/v1/temperature/devices/{device_id}", { params: { path: { device_id: d.id } }, body: { rotate_api_key: true } })),
+      unwrap(
+        api.PATCH("/api/v1/temperature/devices/{device_id}", {
+          params: { path: { device_id: d.id } },
+          body: { rotate_api_key: true },
+        }),
+      ),
     onSuccess: (d) => setSecret(d),
   });
   const retire = useMutation({
-    mutationFn: (d: Device) => unwrap(api.DELETE("/api/v1/temperature/devices/{device_id}", { params: { path: { device_id: d.id } } })),
+    mutationFn: (d: Device) =>
+      unwrap(
+        api.DELETE("/api/v1/temperature/devices/{device_id}", {
+          params: { path: { device_id: d.id } },
+        }),
+      ),
     onSuccess: () => {
       toast.success("Sensor retired");
       void qc.invalidateQueries({ queryKey: ["devices"] });
@@ -424,7 +558,9 @@ function DevicesTab() {
                   <TD className="tabular text-sm">
                     {qty(d.min_temperature, 1)} to {qty(d.max_temperature, 1)} °C
                   </TD>
-                  <TD className={cn("text-right tabular", out && "font-semibold text-destructive")}>{last == null ? "-" : `${qty(last, 1)} °C`}</TD>
+                  <TD className={cn("text-right tabular", out && "font-semibold text-destructive")}>
+                    {last == null ? "-" : `${qty(last, 1)} °C`}
+                  </TD>
                   <TD className="text-sm">{d.last_seen_at ? ago(d.last_seen_at) : "never"}</TD>
                   <TD>
                     <StatusBadge status={d.status} />
@@ -435,7 +571,12 @@ function DevicesTab() {
                         <Button size="sm" variant="ghost" onClick={() => setForm({ open: true, device: d })}>
                           Edit
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => rotate.mutate(d)} loading={rotate.isPending && rotate.variables?.id === d.id}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => rotate.mutate(d)}
+                          loading={rotate.isPending && rotate.variables?.id === d.id}
+                        >
                           <KeyRound /> Rotate key
                         </Button>
                         <Button size="sm" variant="ghost" className="text-destructive" onClick={() => retire.mutate(d)}>
@@ -461,14 +602,31 @@ function DevicesTab() {
 function ManualReading({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
   const locations = useLocationOptions();
-  const [form, setForm] = useState({ storage_location_id: "", temperature: "", unit: "C" as "C" | "F", notes: "" });
+  const [form, setForm] = useState({
+    storage_location_id: "",
+    temperature: "",
+    unit: "C" as "C" | "F",
+    notes: "",
+  });
   const save = useMutation({
-    mutationFn: () => unwrap(api.POST("/api/v1/temperature/records", { body: { ...form, notes: form.notes || null } })),
+    mutationFn: () =>
+      unwrap(
+        api.POST("/api/v1/temperature/records", {
+          body: { ...form, notes: form.notes || null },
+        }),
+      ),
     onSuccess: (r) => {
-      toast[r.status === "NORMAL" ? "success" : "warning"](r.status === "NORMAL" ? "Reading recorded" : "Out-of-range reading: excursion opened");
+      toast[r.status === "NORMAL" ? "success" : "warning"](
+        r.status === "NORMAL" ? "Reading recorded" : "Out-of-range reading: excursion opened",
+      );
       for (const k of ["readings", "excursions", "devices"]) void qc.invalidateQueries({ queryKey: [k] });
       onOpenChange(false);
-      setForm({ storage_location_id: "", temperature: "", unit: "C", notes: "" });
+      setForm({
+        storage_location_id: "",
+        temperature: "",
+        unit: "C",
+        notes: "",
+      });
     },
   });
   return (
@@ -486,18 +644,30 @@ function ManualReading({ open, onOpenChange }: { open: boolean; onOpenChange: (o
             <DialogDescription>For locations without a sensor, or when a sensor is offline.</DialogDescription>
           </DialogHeader>
           <Field label="Location" htmlFor="mr-loc">
-            <Select id="mr-loc" value={form.storage_location_id} onChange={(e) => setForm({ ...form, storage_location_id: e.target.value })} required>
+            <Select
+              id="mr-loc"
+              value={form.storage_location_id}
+              onChange={(e) => setForm({ ...form, storage_location_id: e.target.value })}
+              required
+            >
               <option value="">Select location…</option>
               {locations.map((l) => (
                 <option key={l.id} value={l.id}>
-                  {l.label} ({l.zone.toLowerCase()})
+                  {l.label} · {humanize(l.zone)}
                 </option>
               ))}
             </Select>
           </Field>
           <div className="grid grid-cols-[1fr_6rem] gap-3">
             <Field label="Temperature" htmlFor="mr-t">
-              <Input id="mr-t" type="number" step="0.1" value={form.temperature} onChange={(e) => setForm({ ...form, temperature: e.target.value })} required />
+              <Input
+                id="mr-t"
+                type="number"
+                step="0.1"
+                value={form.temperature}
+                onChange={(e) => setForm({ ...form, temperature: e.target.value })}
+                required
+              />
             </Field>
             <Field label="Unit" htmlFor="mr-u">
               <Select id="mr-u" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value as "C" | "F" })}>
@@ -529,7 +699,15 @@ function ReadingsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
     queryFn: () =>
       unwrap(
         api.GET("/api/v1/temperature/records", {
-          params: { query: clean({ location_id: f.location_id, page: Number(f.page), limit: 100, sort_by: "recorded_at", sort_order: "desc" as const }) },
+          params: {
+            query: clean({
+              location_id: f.location_id,
+              page: Number(f.page),
+              limit: 100,
+              sort_by: "recorded_at",
+              sort_order: "desc" as const,
+            }),
+          },
         }),
       ),
     refetchInterval: 30_000,
@@ -539,14 +717,19 @@ function ReadingsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-3">
-        <Select aria-label="Location" className="w-64" value={f.location_id} onChange={(e) => set({ location_id: e.target.value })}>
+        <FilterSelect
+          aria-label="Location"
+          className="sm:min-w-64"
+          value={f.location_id}
+          onChange={(e) => set({ location_id: e.target.value })}
+        >
           <option value="">All locations</option>
           {locations.map((l) => (
             <option key={l.id} value={l.id}>
               {l.label}
             </option>
           ))}
-        </Select>
+        </FilterSelect>
         <Can perm="temperature.manage">
           <Button size="sm" variant="outline" onClick={() => setManual(true)}>
             <Plus /> Manual reading
@@ -560,7 +743,13 @@ function ReadingsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis dataKey="t" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} minTickGap={50} />
               <YAxis unit="°" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} domain={["auto", "auto"]} />
-              <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8 }} />
+              <Tooltip
+                contentStyle={{
+                  background: "var(--card)",
+                  border: "1px solid var(--border)",
+                  borderRadius: 8,
+                }}
+              />
               <Line type="monotone" dataKey="temp" name="°C" stroke="var(--primary)" dot={false} strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
@@ -590,7 +779,7 @@ function ReadingsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
                   <TD className={cn("text-right tabular", r.status !== "NORMAL" && "font-semibold text-destructive")}>
                     {qty(r.temperature, 1)} °{r.unit}
                   </TD>
-                  <TD className="text-xs">{r.source.toLowerCase()}</TD>
+                  <TD className="text-xs">{humanize(r.source)}</TD>
                   <TD>
                     <StatusBadge status={r.status} />
                   </TD>
@@ -598,7 +787,13 @@ function ReadingsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
               ))}
             </TBody>
           </Table>
-          <Pagination page={readings.data.page} totalPages={readings.data.total_pages} total={readings.data.total} onPage={(p) => set({ page: String(p) })} />
+          <Pagination
+            page={readings.data.page}
+            limit={readings.data.limit}
+            totalPages={readings.data.total_pages}
+            total={readings.data.total}
+            onPage={(p) => set({ page: String(p) })}
+          />
         </>
       )}
       <ManualReading open={manual} onOpenChange={setManual} />

@@ -43,10 +43,50 @@ export function shortId(id: string | null | undefined): string {
   return id ? id.slice(0, 8) : "-";
 }
 
-export function humanize(value: string | null | undefined): string {
+/** Codes whose readable form isn't just the words of the code. */
+const LABELS: Record<string, string> = {
+  // temperature zones / storage types
+  AMBIENT_15_25C: "Ambient (15–25 °C)",
+  REFRIGERATED_2_8C: "Refrigerated (2–8 °C)",
+  FROZEN_MINUS_20C: "Frozen (−20 °C)",
+  ULTRA_LOW_MINUS_80C: "Ultra-low (−80 °C)",
+  CRYO_LN2: "Cryogenic (liquid nitrogen)",
+  // signature meanings and other codes with abbreviations
+  QC_APPROVED: "QC approved",
+  QA_OFFICER: "QA officer",
+  PREFILLED_SYRINGE: "Pre-filled syringe",
+  PURCHASE_ORDER: "Purchase order",
+  GOODS_RECEIPT: "Goods receipt",
+  IN_TRANSIT: "In transit",
+  DEAD_LETTER: "Failed (dead letter)",
+  CAPA: "CAPA",
+  SOP: "SOP",
+  GMP: "GMP",
+  GDP: "GDP",
+};
+
+/** Words that stay in capitals inside an otherwise sentence-case label. */
+const ACRONYMS = new Set(["po", "sku", "qa", "qc", "api", "id", "csv", "pdf", "xlsx", "coa", "fefo", "gmp", "gdp", "capa", "sop", "ln2", "iot"]);
+
+/**
+ * Readable sentence-case label for an API code: PARTIALLY_RECEIVED → "Partially received",
+ * REFRIGERATED_2_8C → "Refrigerated (2–8 °C)", PO_RECEIVED → "PO received".
+ */
+export function label(value: string | null | undefined): string {
   if (!value) return "-";
-  return value
-    .toLowerCase()
-    .replace(/[_.]/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const known = LABELS[value];
+  if (known) return known;
+  const words = value
+    .replace(/[_.]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .map((w, i) => {
+      const lower = w.toLowerCase();
+      if (ACRONYMS.has(lower)) return lower.toUpperCase();
+      return i === 0 ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower;
+    });
+  return words.join(" ");
 }
+
+/** @deprecated name kept so existing screens keep working; same as {@link label}. */
+export const humanize = label;

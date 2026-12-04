@@ -163,7 +163,7 @@ async def update_device(
     hi = changes.get("max_temperature", device.max_temperature)
     if lo >= hi:
         raise DomainError(
-            "min_temperature must be below max_temperature.", code="INVALID_TEMPERATURE_RANGE"
+            "The minimum temperature must be below the maximum temperature.", code="INVALID_TEMPERATURE_RANGE"
         )
     old = {k: getattr(device, k) for k in changes}
     for key, value in changes.items():

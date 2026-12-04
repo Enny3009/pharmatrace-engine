@@ -6,6 +6,7 @@ import * as React from "react";
 import { Toaster, toast } from "sonner";
 
 import { ApiError } from "@/lib/api/client";
+import { describeError } from "@/lib/errors";
 
 function makeQueryClient() {
   return new QueryClient({
@@ -23,13 +24,8 @@ function makeQueryClient() {
       // Central error toast for every mutation unless the caller handles it itself.
       onError: (error, _vars, _ctx, mutation) => {
         if (mutation.options.meta?.silent) return;
-        if (error instanceof ApiError) {
-          toast.error(error.message, {
-            description: `${error.code}${error.requestId ? ` · request ${error.requestId.slice(0, 8)}` : ""}`,
-          });
-        } else {
-          toast.error("Request failed. Check your connection and try again.");
-        }
+        const { title, description } = describeError(error);
+        toast.error(title, { description, duration: 7000 });
       },
     }),
   });
@@ -41,7 +37,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>
         {children}
-        <Toaster richColors closeButton position="top-right" />
+        {/* Bottom-right, out of the way of page headers; closes by itself (errors stay a little longer). */}
+        <Toaster position="bottom-right" duration={4000} toastOptions={{ classNames: { error: "!text-destructive" } }} />
+
       </QueryClientProvider>
     </ThemeProvider>
   );

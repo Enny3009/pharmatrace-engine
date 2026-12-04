@@ -8,15 +8,25 @@ import { PageHeader } from "@/components/app/shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/form-controls";
+import { Input } from "@/components/ui/form-controls";
+import { FilterBar, FilterSelect, SearchInput } from "@/components/ui/filter-bar";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { Can } from "@/lib/auth";
 import { clean, useUrlState, useUsers } from "@/lib/hooks";
-import { cn, dateTime, shortId } from "@/lib/utils";
+import { cn, dateTime, humanize, shortId } from "@/lib/utils";
 
 type Entry = Schemas["AuditLedgerRead"];
-const DEFAULTS = { page: "1", entity_type: "", entity_id: "", action: "", user_id: "", request_id: "", date_from: "", date_to: "" };
+const DEFAULTS = {
+  page: "1",
+  entity_type: "",
+  entity_id: "",
+  action: "",
+  user_id: "",
+  request_id: "",
+  date_from: "",
+  date_to: "",
+};
 
 const ENTITY_TYPES = [
   "API_KEY",
@@ -70,7 +80,12 @@ function Diff({ entry }: { entry: Entry }) {
               return (
                 <tr key={k} className="align-top">
                   <td className="py-1 pr-4">{k}</td>
-                  <td className={cn("break-all py-1 pr-4", changed && entry.old_values && "text-destructive line-through decoration-destructive/40")}>
+                  <td
+                    className={cn(
+                      "break-all py-1 pr-4",
+                      changed && entry.old_values && "text-destructive line-through decoration-destructive/40",
+                    )}
+                  >
                     {entry.old_values ? fmt(before) : ""}
                   </td>
                   <td className={cn("break-all py-1", changed && "text-success")}>{fmt(after)}</td>
@@ -105,14 +120,17 @@ function Diff({ entry }: { entry: Entry }) {
 }
 
 function VerifyButton() {
-  const verify = useMutation({ mutationFn: () => unwrap(api.POST("/api/v1/audit-ledger/verify-integrity")) });
+  const verify = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/v1/audit-ledger/verify-integrity")),
+  });
   const r = verify.data;
   return (
     <div className="flex flex-wrap items-center gap-3">
       {r &&
         (r.verified ? (
           <Badge tone="success" className="gap-1">
-            <ShieldCheck className="size-3.5" /> Chain intact · {(r.total_records_verified ?? r.verified_rows ?? 0).toLocaleString()} records
+            <ShieldCheck className="size-3.5" /> Chain intact · {(r.total_records_verified ?? r.verified_rows ?? 0).toLocaleString()}{" "}
+            records
           </Badge>
         ) : (
           <Badge tone="danger" className="gap-1">
@@ -127,7 +145,7 @@ function VerifyButton() {
 }
 
 function AuditView() {
-  const [f, set] = useUrlState(DEFAULTS);
+  const [f, set, { isFiltered, reset }] = useUrlState(DEFAULTS);
   const [open, setOpen] = useState<number | null>(null);
   const users = useUsers();
   const userName = (id: string | null) => {
@@ -172,31 +190,44 @@ function AuditView() {
         }
       />
       <Card>
-        <CardHeader className="grid gap-2 sm:grid-cols-4">
-          <Select aria-label="Entity type" value={f.entity_type} onChange={(e) => set({ entity_type: e.target.value })}>
-            <option value="">All entity types</option>
-            {ENTITY_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </Select>
-          <Input aria-label="Entity ID" placeholder="Entity ID (UUID)…" defaultValue={f.entity_id} onChange={(e) => set({ entity_id: e.target.value.trim() })} />
-          <Input aria-label="Action" placeholder="Action, e.g. batch.released" defaultValue={f.action} onChange={(e) => set({ action: e.target.value.trim() })} />
-          <Select aria-label="User" value={f.user_id} onChange={(e) => set({ user_id: e.target.value })}>
-            <option value="">Any user</option>
-            {users.data?.items.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.first_name} {u.last_name}
-              </option>
-            ))}
-          </Select>
-          <Input aria-label="Request ID" placeholder="Request ID…" defaultValue={f.request_id} onChange={(e) => set({ request_id: e.target.value.trim() })} />
-          <Input aria-label="From" type="date" value={f.date_from} onChange={(e) => set({ date_from: e.target.value })} />
-          <Input aria-label="To" type="date" value={f.date_to} onChange={(e) => set({ date_to: e.target.value })} />
-          <Button variant="ghost" onClick={() => set({ entity_type: "", entity_id: "", action: "", user_id: "", request_id: "", date_from: "", date_to: "" })}>
-            Clear filters
-          </Button>
+        <CardHeader>
+          <FilterBar isFiltered={isFiltered} onClear={reset}>
+            <FilterSelect aria-label="Entity type" value={f.entity_type} onChange={(e) => set({ entity_type: e.target.value })}>
+              <option value="">All entity types</option>
+              {ENTITY_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {humanize(t)}
+                </option>
+              ))}
+            </FilterSelect>
+            <SearchInput label="Entity ID" placeholder="Entity ID (UUID)…" value={f.entity_id} onSearch={(v) => set({ entity_id: v })} />
+            <SearchInput label="Action" placeholder="Action, e.g. batch.released" value={f.action} onSearch={(v) => set({ action: v })} />
+            <FilterSelect aria-label="User" value={f.user_id} onChange={(e) => set({ user_id: e.target.value })}>
+              <option value="">Any user</option>
+              {users.data?.items.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.first_name} {u.last_name}
+                </option>
+              ))}
+            </FilterSelect>
+            <SearchInput label="Request ID" placeholder="Request ID…" value={f.request_id} onSearch={(v) => set({ request_id: v })} />
+            <Input
+              aria-label="From date"
+              title="From date"
+              type="date"
+              className="w-full sm:w-40"
+              value={f.date_from}
+              onChange={(e) => set({ date_from: e.target.value })}
+            />
+            <Input
+              aria-label="To date"
+              title="To date"
+              type="date"
+              className="w-full sm:w-40"
+              value={f.date_to}
+              onChange={(e) => set({ date_to: e.target.value })}
+            />
+          </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
           {list.isLoading ? (
@@ -236,7 +267,10 @@ function AuditView() {
                             title="Show this entity's full history"
                             onClick={(ev) => {
                               ev.stopPropagation();
-                              set({ entity_type: e.entity_type, entity_id: e.entity_id });
+                              set({
+                                entity_type: e.entity_type,
+                                entity_id: e.entity_id,
+                              });
                             }}
                           >
                             {e.entity_type} <span className="font-mono text-muted-foreground">{shortId(e.entity_id)}</span>
@@ -256,7 +290,13 @@ function AuditView() {
                   ))}
                 </TBody>
               </Table>
-              <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+              <Pagination
+                page={list.data.page}
+                limit={list.data.limit}
+                totalPages={list.data.total_pages}
+                total={list.data.total}
+                onPage={(p) => set({ page: String(p) })}
+              />
             </>
           )}
         </CardContent>

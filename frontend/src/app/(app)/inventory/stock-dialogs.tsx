@@ -317,7 +317,7 @@ export function TransferDialog({ row, label, onClose }: { row: Inventory | null;
                   .filter((l) => l.id !== row?.storage_location_id)
                   .map((l) => (
                     <option key={l.id} value={l.id}>
-                      {l.label} ({l.zone.toLowerCase()})
+                      {l.label} · {humanize(l.zone)}
                     </option>
                   ))}
               </Select>

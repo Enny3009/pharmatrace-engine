@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { ApiError } from "@/lib/api/client";
+import { errorText } from "@/lib/errors";
 import { useMe } from "@/lib/auth";
+import { humanize } from "@/lib/utils";
 
 export interface SignaturePayload {
   reauth_password: string;
@@ -68,11 +70,9 @@ export function SignatureDialog({
     } catch (err) {
       setPassword("");
       setError(
-        err instanceof ApiError
-          ? err.code === "SIGNATURE_REAUTH_FAILED"
-            ? "Password incorrect. The failed attempt has been recorded in the audit trail."
-            : err.message
-          : "Signing failed.",
+        err instanceof ApiError && err.code === "SIGNATURE_REAUTH_FAILED"
+          ? "Password incorrect. The failed attempt has been recorded in the audit trail."
+          : errorText(err),
       );
     } finally {
       setBusy(false);
@@ -103,7 +103,7 @@ export function SignatureDialog({
               <Select id="sig-meaning" value={meaning} onChange={(e) => setMeaning(e.target.value)}>
                 {meanings.map((m) => (
                   <option key={m} value={m}>
-                    {m.replace(/_/g, " ")}
+                    {humanize(m)}
                   </option>
                 ))}
               </Select>

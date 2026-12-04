@@ -18,7 +18,7 @@ import { EmptyState, ErrorState, Skeleton, TBody, TD, TH, THead, TR, Table } fro
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { useCan, useMe } from "@/lib/auth";
 import { useLabels, useLocationOptions, useProducts, useSuppliers, useWarehouses } from "@/lib/hooks";
-import { date, dateTime, money, qty } from "@/lib/utils";
+import { date, dateTime, humanize, money, qty } from "@/lib/utils";
 
 type PO = Schemas["PORead"];
 type Decision = "approve" | "reject" | "cancel" | "delete";
@@ -127,7 +127,7 @@ function ReceiveDialog({ po, open, onOpenChange }: { po: PO; open: boolean; onOp
                       <option value="">{warehouseId ? "Location…" : "Pick a warehouse first"}</option>
                       {whLocations.map((l) => (
                         <option key={l.id} value={l.id}>
-                          {l.label} ({l.zone.toLowerCase()})
+                          {l.label} · {humanize(l.zone)}
                         </option>
                       ))}
                     </Select>

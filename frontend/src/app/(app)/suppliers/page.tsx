@@ -11,13 +11,14 @@ import { StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
+import { Field, Input, Textarea } from "@/components/ui/form-controls";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { Can, useCan } from "@/lib/auth";
 import { clean, useUrlState } from "@/lib/hooks";
-import { date } from "@/lib/utils";
+import { date, humanize } from "@/lib/utils";
+import { FilterBar, FilterSelect, SearchInput } from "@/components/ui/filter-bar";
 
 type Supplier = Schemas["SupplierRead"];
 type Action = "review" | "approve" | "reject" | "suspend" | "reactivate" | "delete";
@@ -141,7 +142,7 @@ const SUCCESS: Record<Action, (name: string) => string> = {
 
 function SuppliersView() {
   const qc = useQueryClient();
-  const [f, set] = useUrlState(DEFAULTS);
+  const [f, set, { isFiltered, reset }] = useUrlState(DEFAULTS);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState<{ s: Supplier; a: Action } | null>(null);
@@ -189,22 +190,24 @@ function SuppliersView() {
         }
       />
       <Card>
-        <CardHeader className="grid gap-2 sm:grid-cols-3">
-          <Input aria-label="Search" placeholder="Search name or code…" defaultValue={f.search} onChange={(e) => set({ search: e.target.value })} />
-          <Select aria-label="Qualification" value={f.compliance_status} onChange={(e) => set({ compliance_status: e.target.value })}>
+        <CardHeader>
+          <FilterBar isFiltered={isFiltered} onClear={reset}>
+          <SearchInput label="Search" placeholder="Search name or code…" value={f.search} onSearch={(v) => set({ search: v })} />
+          <FilterSelect aria-label="Qualification" value={f.compliance_status} onChange={(e) => set({ compliance_status: e.target.value })}>
             <option value="">Any qualification</option>
             {["PENDING", "UNDER_REVIEW", "APPROVED", "REJECTED"].map((s) => (
               <option key={s} value={s}>
-                {s.toLowerCase().replace("_", " ")}
+                {humanize(s)}
               </option>
             ))}
-          </Select>
-          <Select aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+          </FilterSelect>
+          <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
             <option value="">Any status</option>
-            <option value="ACTIVE">active</option>
-            <option value="SUSPENDED">suspended</option>
-            <option value="INACTIVE">inactive</option>
-          </Select>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspended</option>
+            <option value="INACTIVE">Inactive</option>
+          </FilterSelect>
+          </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
           {list.isLoading ? (
@@ -289,7 +292,7 @@ function SuppliersView() {
                   })}
                 </TBody>
               </Table>
-              <Pagination page={list.data.page} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+              <Pagination page={list.data.page} limit={list.data.limit} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
             </>
           )}
         </CardContent>

@@ -17,7 +17,7 @@ import { EmptyState, ErrorState, Skeleton, TBody, TD, TH, THead, TR, Table } fro
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { useCan } from "@/lib/auth";
 import { useLabels } from "@/lib/hooks";
-import { dateTime, qty } from "@/lib/utils";
+import { dateTime, humanize, qty } from "@/lib/utils";
 
 type Receipt = Schemas["GoodsReceiptRead"];
 
@@ -317,7 +317,7 @@ export default function ReceiptDetail({ params }: { params: Promise<{ id: string
                     {r.inspections.map((i) => (
                       <TR key={i.id}>
                         <TD>{dateTime(i.inspected_at ?? i.created_at)}</TD>
-                        <TD>{i.inspection_type.toLowerCase()}</TD>
+                        <TD>{humanize(i.inspection_type)}</TD>
                         <TD>
                           <StatusBadge status={i.result} />
                         </TD>

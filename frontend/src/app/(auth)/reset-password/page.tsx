@@ -5,7 +5,8 @@ import { Suspense, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/form-controls";
-import { ApiError, api, unwrap } from "@/lib/api/client";
+import { api, unwrap } from "@/lib/api/client";
+import { errorText } from "@/lib/errors";
 
 function ResetForm() {
   const router = useRouter();
@@ -25,7 +26,7 @@ function ResetForm() {
       await unwrap(api.POST("/api/v1/auth/reset-password", { body: { token, new_password: password } }));
       router.replace("/login?reset=1");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Reset failed.");
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }

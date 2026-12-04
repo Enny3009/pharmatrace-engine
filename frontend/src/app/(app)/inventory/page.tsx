@@ -11,19 +11,26 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form-controls";
+import { FilterBar, FilterSelect } from "@/components/ui/filter-bar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { Can, useCan } from "@/lib/auth";
 import { clean, useLabels, useProducts, useUrlState, useWarehouses } from "@/lib/hooks";
-import { date, daysUntil, qty } from "@/lib/utils";
+import { date, daysUntil, humanize, qty } from "@/lib/utils";
 
 import { CountDialog, IssueDialog, MovementsDialog, TransferDialog, WriteOffDialog } from "./stock-dialogs";
 
 type Inventory = Schemas["InventoryRead"];
 type Action = "issue" | "count" | "writeoff" | "history" | "transfer";
 
-const DEFAULTS = { page: "1", warehouse_id: "", product_id: "", batch_status: "", low_stock: "" };
+const DEFAULTS = {
+  page: "1",
+  warehouse_id: "",
+  product_id: "",
+  batch_status: "",
+  low_stock: "",
+};
 
 function FefoTool() {
   const products = useProducts();
@@ -33,7 +40,11 @@ function FefoTool() {
   const fefo = useQuery({
     queryKey: ["fefo", productId, quantity],
     queryFn: () =>
-      unwrap(api.GET("/api/v1/inventory/fefo-recommendation", { params: { query: { product_id: productId, quantity } } })),
+      unwrap(
+        api.GET("/api/v1/inventory/fefo-recommendation", {
+          params: { query: { product_id: productId, quantity } },
+        }),
+      ),
     enabled: open && !!productId && Number(quantity) > 0,
   });
 
@@ -115,11 +126,14 @@ function FefoTool() {
 }
 
 function InventoryView() {
-  const [filters, setFilters] = useUrlState(DEFAULTS);
+  const [filters, setFilters, { isFiltered, reset }] = useUrlState(DEFAULTS);
   const warehouses = useWarehouses();
   const products = useProducts();
   const { productLabel, locationLabel } = useLabels();
-  const [active, setActive] = useState<{ action: Action; row: Inventory } | null>(null);
+  const [active, setActive] = useState<{
+    action: Action;
+    row: Inventory;
+  } | null>(null);
   const canIssue = useCan("inventory.issue");
 
   const summary = useQuery({
@@ -174,8 +188,20 @@ function InventoryView() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard label="On hand" value={qty(s?.total_units_on_hand, 0)} icon={Boxes} tone="brand" loading={summary.isLoading} />
-        <KpiCard label="Available" value={qty(s?.total_units_available, 0)} icon={PackageMinus} tone="success" loading={summary.isLoading} />
-        <KpiCard label="Quarantined units" value={qty(s?.total_units_quarantined, 0)} icon={Trash2} tone="danger" loading={summary.isLoading} />
+        <KpiCard
+          label="Available"
+          value={qty(s?.total_units_available, 0)}
+          icon={PackageMinus}
+          tone="success"
+          loading={summary.isLoading}
+        />
+        <KpiCard
+          label="Quarantined units"
+          value={qty(s?.total_units_quarantined, 0)}
+          icon={Trash2}
+          tone="danger"
+          loading={summary.isLoading}
+        />
         <KpiCard
           label="Low-stock products"
           value={s?.low_stock_products}
@@ -192,36 +218,44 @@ function InventoryView() {
             <CardTitle>Stock positions</CardTitle>
             <CardDescription>Sorted by expiry (FEFO).</CardDescription>
           </div>
-          <div className="grid gap-2 sm:grid-cols-4">
-            <Select aria-label="Warehouse" value={filters.warehouse_id} onChange={(e) => setFilters({ warehouse_id: e.target.value })}>
+          <FilterBar isFiltered={isFiltered} onClear={reset}>
+            <FilterSelect
+              aria-label="Warehouse"
+              value={filters.warehouse_id}
+              onChange={(e) => setFilters({ warehouse_id: e.target.value })}
+            >
               <option value="">All warehouses</option>
               {warehouses.data?.items.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.code}
                 </option>
               ))}
-            </Select>
-            <Select aria-label="Product" value={filters.product_id} onChange={(e) => setFilters({ product_id: e.target.value })}>
+            </FilterSelect>
+            <FilterSelect aria-label="Product" value={filters.product_id} onChange={(e) => setFilters({ product_id: e.target.value })}>
               <option value="">All products</option>
               {products.data?.items.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.sku}
                 </option>
               ))}
-            </Select>
-            <Select aria-label="Batch status" value={filters.batch_status} onChange={(e) => setFilters({ batch_status: e.target.value })}>
+            </FilterSelect>
+            <FilterSelect
+              aria-label="Batch status"
+              value={filters.batch_status}
+              onChange={(e) => setFilters({ batch_status: e.target.value })}
+            >
               <option value="">Any batch status</option>
               {["APPROVED", "PENDING", "QUARANTINED", "RECALLED", "EXPIRED"].map((s) => (
                 <option key={s} value={s}>
-                  {s.toLowerCase()}
+                  {humanize(s)}
                 </option>
               ))}
-            </Select>
-            <Select aria-label="Low stock" value={filters.low_stock} onChange={(e) => setFilters({ low_stock: e.target.value })}>
+            </FilterSelect>
+            <FilterSelect aria-label="Low stock" value={filters.low_stock} onChange={(e) => setFilters({ low_stock: e.target.value })}>
               <option value="">All stock levels</option>
               <option value="true">At / below reorder level</option>
-            </Select>
-          </div>
+            </FilterSelect>
+          </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
           {list.isLoading ? (
@@ -254,12 +288,21 @@ function InventoryView() {
                         <TD className="max-w-56 truncate font-medium">{productLabel(r.product_id)}</TD>
                         <TD>
                           <span className="font-mono text-xs">{b?.batch_number ?? "…"}</span>
-                          {b && <Badge className="ml-2" tone={b.quality_status === "APPROVED" ? "success" : b.quality_status === "PENDING" ? "warning" : "danger"}>{b.quality_status.toLowerCase()}</Badge>}
+                          {b && (
+                            <Badge
+                              className="ml-2"
+                              tone={b.quality_status === "APPROVED" ? "success" : b.quality_status === "PENDING" ? "warning" : "danger"}
+                            >
+                              {humanize(b.quality_status)}
+                            </Badge>
+                          )}
                         </TD>
                         <TD className="whitespace-nowrap">
                           {b ? date(b.expiry_date) : "…"}
                           {days !== null && (
-                            <span className={days <= 30 ? "ml-1 text-xs font-medium text-destructive" : "ml-1 text-xs text-muted-foreground"}>
+                            <span
+                              className={days <= 30 ? "ml-1 text-xs font-medium text-destructive" : "ml-1 text-xs text-muted-foreground"}
+                            >
                               {days < 0 ? "expired" : `${days} d`}
                             </span>
                           )}
@@ -267,7 +310,9 @@ function InventoryView() {
                         <TD className="font-mono text-xs">{locationLabel(r.storage_location_id)}</TD>
                         <TD className="text-right tabular">{qty(r.quantity_on_hand)}</TD>
                         <TD className="text-right font-medium tabular">{qty(r.quantity_available)}</TD>
-                        <TD className="text-right tabular text-muted-foreground">{Number(r.quantity_quarantined) ? qty(r.quantity_quarantined) : "-"}</TD>
+                        <TD className="text-right tabular text-muted-foreground">
+                          {Number(r.quantity_quarantined) ? qty(r.quantity_quarantined) : "-"}
+                        </TD>
                         <TD>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -309,6 +354,7 @@ function InventoryView() {
               </Table>
               <Pagination
                 page={list.data.page}
+                limit={list.data.limit}
                 totalPages={list.data.total_pages}
                 total={list.data.total}
                 onPage={(p) => setFilters({ page: String(p) })}

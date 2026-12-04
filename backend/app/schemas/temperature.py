@@ -22,7 +22,7 @@ class TemperatureDeviceCreate(BaseModel):
     @model_validator(mode="after")
     def _bounds(self) -> "TemperatureDeviceCreate":
         if self.min_temperature >= self.max_temperature:
-            raise ValueError("min_temperature must be below max_temperature")
+            raise ValueError("The minimum temperature must be below the maximum temperature.")
         return self
 
 
