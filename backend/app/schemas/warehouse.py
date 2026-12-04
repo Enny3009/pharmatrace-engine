@@ -82,6 +82,7 @@ class WarehouseRead(BaseModel):
     city: str | None = None
     country: str | None = None
     manager_id: uuid.UUID | None = None
+    manager_name: str | None = None
     created_at: datetime
     updated_at: datetime
     storage_locations: list[StorageLocationRead] = []

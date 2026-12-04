@@ -40,3 +40,5 @@ class ElectronicSignatureRead(BaseModel):
     snapshot_payload_hash: str
     signature_timestamp: datetime
     ip_address: str
+    signer_name: str | None = None
+    reason: str | None = None

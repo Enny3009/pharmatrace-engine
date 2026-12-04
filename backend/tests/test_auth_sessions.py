@@ -3,6 +3,7 @@ import uuid
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import settings
 from app.core.permissions import DEFAULT_ROLE_PERMISSIONS
@@ -52,6 +53,35 @@ async def test_register_provisions_roles_and_me_lists_permissions(client: AsyncC
     assert {r["name"] for r in roles} == set(DEFAULT_ROLE_PERMISSIONS)
     viewer = next(r for r in roles if r["name"] == "VIEWER")
     assert all(p.endswith(".read") for p in viewer["permissions"])
+
+
+@pytest.mark.asyncio
+async def test_register_refuses_an_email_already_used_in_any_organization(
+    client: AsyncClient, test_auth_context: dict
+) -> None:
+    suffix = uuid.uuid4().hex[:8]
+    res = await client.post(
+        "/auth/register",
+        json={
+            "organization_name": "Second Site",
+            "legal_name": "Second Site Ltd",
+            "license_number": f"EU-GMP-{suffix}",
+            "admin_email": test_auth_context["admin_email"].upper(),  # case must not matter
+            "admin_password": "Correct-Horse-Battery-Staple-9",
+            "admin_first_name": "Dup",
+            "admin_last_name": "Licate",
+        },
+    )
+    assert res.status_code == 409, res.text
+    assert res.json()["error"]["code"] == "EMAIL_TAKEN"
+
+    async with TestingSessionLocal() as db:
+        orgs = (
+            await db.execute(
+                select(Organization).where(Organization.license_number == f"EU-GMP-{suffix}")
+            )
+        ).scalars()
+        assert list(orgs) == []  # nothing half-created
 
 
 @pytest.mark.asyncio
@@ -183,11 +213,12 @@ async def test_lockout_after_repeated_failures(
 
 
 @pytest.mark.asyncio
-async def test_same_email_in_two_tenants(client: AsyncClient, test_auth_context: dict) -> None:
-    """Emails are unique per tenant; the password (or organization_id) selects the account."""
+async def test_email_is_unique_across_organizations(
+    client: AsyncClient, test_auth_context: dict
+) -> None:
+    """One email = one account platform-wide, enforced by the API and by the database."""
     ctx = test_auth_context
     other_org = uuid.uuid4()
-    other_password = "Other-Tenant-Password-2026"
     async with TestingSessionLocal() as s:
         s.add(
             Organization(
@@ -199,18 +230,29 @@ async def test_same_email_in_two_tenants(client: AsyncClient, test_auth_context:
             )
         )
         await s.flush()
-        twin = await _make_user(s, other_org, "VIEWER", hash_password(other_password))
-        twin.email = ctx["admin_email"]
+        outsider = await _make_user(s, other_org, "VIEWER", hash_password("Other-Tenant-2026!"))
         await s.commit()
+        outsider_email = outsider.email
 
-    mine = await client.post(
-        "/auth/login", json={"email": ctx["admin_email"], "password": ctx["password"]}
+    # The API refuses to invite someone whose email is already used in another organization.
+    headers = await login(client, ctx["admin_email"], ctx["password"])
+    res = await client.post(
+        "/users",
+        headers=headers,
+        json={
+            "email": outsider_email,
+            "password": "Correct-Horse-Battery-Staple-9",
+            "first_name": "Twin",
+            "last_name": "Account",
+            "role_name": "VIEWER",
+        },
     )
-    theirs = await client.post(
-        "/auth/login", json={"email": ctx["admin_email"], "password": other_password}
-    )
-    assert mine.status_code == theirs.status_code == 200
-    me_a = (await client.get("/auth/me", headers=_bearer(mine.json()["access_token"]))).json()
-    me_b = (await client.get("/auth/me", headers=_bearer(theirs.json()["access_token"]))).json()
-    assert me_a["organization_id"] == str(ctx["organization_id"])
-    assert me_b["organization_id"] == str(other_org)
+    assert res.status_code == 409, res.text
+    assert res.json()["error"]["code"] == "EMAIL_TAKEN"
+
+    # The database is the last line of defence.
+    async with TestingSessionLocal() as s:
+        twin = await _make_user(s, ctx["organization_id"], "VIEWER", hash_password("x" * 12))
+        twin.email = outsider_email
+        with pytest.raises(IntegrityError):
+            await s.commit()

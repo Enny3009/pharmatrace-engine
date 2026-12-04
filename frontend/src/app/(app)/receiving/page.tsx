@@ -17,7 +17,7 @@ const DEFAULTS = { page: "1", status: "", warehouse_id: "" };
 
 function ReceivingView() {
   const [f, set] = useUrlState(DEFAULTS);
-  const warehouses = useWarehouses();
+  const warehouses = useWarehouses("all");
   const whCode = (id: string) => warehouses.data?.items.find((w) => w.id === id)?.code ?? id.slice(0, 8);
 
   const list = useQuery({

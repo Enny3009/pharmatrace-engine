@@ -90,6 +90,8 @@ class SignatureService:
             snapshot_payload_hash=digest,
             signature_timestamp=signed_at,
             ip_address=request.client.host if request.client else "0.0.0.0",  # noqa: S104
+            signer_name=manifest["signer_name"],
+            reason=str(snapshot["reason"]) if snapshot.get("reason") else None,
         )
         db.add(signature)
         await db.flush()

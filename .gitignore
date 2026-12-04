@@ -42,3 +42,6 @@ logs/
 *.log
 *.log.1
 backend/var/
+
+# temporary files left by Git Bash sed -i over \wsl$ paths
+.msys*

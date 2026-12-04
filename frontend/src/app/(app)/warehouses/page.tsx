@@ -235,6 +235,14 @@ function LocationsPanel({ warehouse }: { warehouse: Warehouse }) {
       void qc.invalidateQueries({ queryKey: ["lookup", "warehouses"] });
     },
   });
+  const restore = useMutation({
+    mutationFn: (l: Location) => unwrap(api.POST("/api/v1/locations/{location_id}/reactivate", { params: { path: { location_id: l.id } } })),
+    onSuccess: (l) => {
+      toast.success(`Location ${l.code} is active again`);
+      void qc.invalidateQueries({ queryKey: ["locations"] });
+      void qc.invalidateQueries({ queryKey: ["lookup", "warehouses"] });
+    },
+  });
 
   return (
     <Card>
@@ -296,6 +304,11 @@ function LocationsPanel({ warehouse }: { warehouse: Warehouse }) {
                         </Button>
                       </>
                     )}
+                    {canManage && l.status !== "ACTIVE" && warehouse.status === "ACTIVE" && (
+                      <Button size="sm" variant="ghost" disabled={restore.isPending} onClick={() => restore.mutate(l)}>
+                        Reactivate
+                      </Button>
+                    )}
                   </TD>
                 </TR>
               ))}
@@ -321,6 +334,13 @@ function WarehousesView() {
     mutationFn: (w: Warehouse) => unwrap(api.DELETE("/api/v1/warehouses/{warehouse_id}", { params: { path: { warehouse_id: w.id } } })),
     onSuccess: () => {
       toast.success("Warehouse deactivated");
+      void qc.invalidateQueries({ queryKey: ["warehouses"] });
+    },
+  });
+  const reactivate = useMutation({
+    mutationFn: (w: Warehouse) => unwrap(api.POST("/api/v1/warehouses/{warehouse_id}/reactivate", { params: { path: { warehouse_id: w.id } } })),
+    onSuccess: (w) => {
+      toast.success(`${w.name} is active again`);
       void qc.invalidateQueries({ queryKey: ["warehouses"] });
     },
   });
@@ -374,14 +394,30 @@ function WarehousesView() {
                     <StatusBadge status={w.status} />
                   </div>
                   <p className="mt-1 text-sm">{w.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Site manager: {w.manager_name ?? "Not assigned"}</p>
                   <p className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
                     <span>{active} locations</span>
                     {w.temperature_controlled && (
                       <span className="inline-flex items-center gap-1">
-                        <Snowflake className="size-3" /> temperature-controlled
+                        <Snowflake className="size-3" /> Temperature-controlled
                       </span>
                     )}
                   </p>
+                  {canManage && selected?.id === w.id && w.status !== "ACTIVE" && (
+                    <div className="mt-3 flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={reactivate.isPending}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          reactivate.mutate(w);
+                        }}
+                      >
+                        Reactivate
+                      </Button>
+                    </div>
+                  )}
                   {canManage && selected?.id === w.id && w.status === "ACTIVE" && (
                     <div className="mt-3 flex gap-1">
                       <Button

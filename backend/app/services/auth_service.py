@@ -87,6 +87,12 @@ class AuthService:
         )
         user.tokens_valid_after = _now()
 
+    @staticmethod
+    async def email_in_use(db: AsyncSession, email: str) -> bool:
+        """An email identifies one account across the whole platform (all organizations)."""
+        found = await db.execute(select(User.id).where(User.email == email.lower().strip()))
+        return found.first() is not None
+
     # ------------------------------------------------------------------ login
     @classmethod
     async def authenticate(

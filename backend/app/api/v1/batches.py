@@ -556,6 +556,8 @@ async def batch_genealogy(
                 "id": str(s.id),
                 "meaning": s.signature_meaning,
                 "user_id": str(s.user_id),
+                "signer_name": s.signer_name,
+                "reason": s.reason,
                 "signed_at": s.signature_timestamp.isoformat(),
                 "hash": s.snapshot_payload_hash,
             }
@@ -731,6 +733,8 @@ async def release_batch(
         snapshot_payload_hash=snapshot_hash,
         signature_timestamp=signed_at,
         ip_address=client_ip,
+        signer_name=snapshot_data["signer_name"],
+        reason=payload.release_notes,
     )
     db.add(sig)
 

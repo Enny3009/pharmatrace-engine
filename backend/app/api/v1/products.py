@@ -3,7 +3,7 @@
 import uuid
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.common import PageParams, apply_update, get_owned, page_params, paginate
@@ -13,6 +13,7 @@ from app.core.exceptions import DomainError, DuplicateRequest
 from app.models.batch import Batch
 from app.models.inventory import Inventory
 from app.models.product import Product, ProductCategory
+from app.models.purchase_order import PurchaseOrder, PurchaseOrderItem
 from app.models.user import User
 from app.schemas.batch import BatchRead
 from app.schemas.common import PaginatedResponse
@@ -23,6 +24,7 @@ from app.services.ledger_service import LedgerService
 router = APIRouter(prefix="/products", tags=["Product Catalog"])
 
 _SORTABLE = {"name": Product.name, "sku": Product.sku, "created_at": Product.created_at}
+_OPEN_PO_STATUSES = ("DRAFT", "PENDING_APPROVAL", "APPROVED", "PARTIALLY_RECEIVED")
 
 
 async def _check_category(
@@ -167,6 +169,46 @@ async def deactivate_product(
     )
     if product.status == "INACTIVE":
         raise DomainError("Product is already inactive.", code="NO_CHANGE", status_code=409)
+
+    # A product still physically in the building, or still on order, must stay in the catalog:
+    # otherwise stock would exist (or arrive) for a product nobody can pick, count or receive.
+    on_hand = (
+        await db.execute(
+            select(func.coalesce(func.sum(Inventory.quantity_on_hand), 0)).where(
+                Inventory.organization_id == current_user.organization_id,
+                Inventory.product_id == product.id,
+            )
+        )
+    ).scalar_one()
+    if on_hand > 0:
+        raise DomainError(
+            f"{product.name} still has {on_hand.normalize():f} units in stock. "
+            "Issue, transfer or write off the stock before deactivating it.",
+            code="PRODUCT_HAS_STOCK",
+            details={"quantity_on_hand": str(on_hand)},
+            status_code=409,
+        )
+    open_orders = (
+        await db.execute(
+            select(func.count(func.distinct(PurchaseOrder.id)))
+            .select_from(PurchaseOrderItem)
+            .join(PurchaseOrder, PurchaseOrder.id == PurchaseOrderItem.purchase_order_id)
+            .where(
+                PurchaseOrder.organization_id == current_user.organization_id,
+                PurchaseOrderItem.product_id == product.id,
+                PurchaseOrder.status.in_(_OPEN_PO_STATUSES),
+            )
+        )
+    ).scalar_one()
+    if open_orders:
+        raise DomainError(
+            f"{product.name} is on {open_orders} open purchase order(s). "
+            "Receive or cancel them before deactivating it.",
+            code="PRODUCT_ON_OPEN_ORDER",
+            details={"open_purchase_orders": open_orders},
+            status_code=409,
+        )
+
     await apply_update(
         db,
         product,
@@ -175,6 +217,39 @@ async def deactivate_product(
         action="PRODUCT_DEACTIVATED",
         entity_type="PRODUCT",
         event_type="product.deactivated",
+    )
+    await db.commit()
+    await db.refresh(product)
+    return product
+
+
+@router.post("/{product_id}/reactivate", response_model=ProductRead, summary="Reactivate product")
+async def reactivate_product(
+    product_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = require("product.manage"),
+) -> Product:
+    product = await get_owned(
+        db, Product, product_id, current_user.organization_id, label="Product", lock=True
+    )
+    if product.status == "ACTIVE":
+        raise DomainError("Product is already active.", code="NO_CHANGE", status_code=409)
+    if product.category_id is not None:
+        category = await db.get(ProductCategory, product.category_id)
+        if category is not None and category.status != "ACTIVE":
+            raise DomainError(
+                f"The category '{category.name}' is inactive. Reactivate the category first.",
+                code="CATEGORY_INACTIVE",
+                status_code=409,
+            )
+    await apply_update(
+        db,
+        product,
+        {"status": "ACTIVE"},
+        actor=current_user,
+        action="PRODUCT_REACTIVATED",
+        entity_type="PRODUCT",
+        event_type="product.reactivated",
     )
     await db.commit()
     await db.refresh(product)

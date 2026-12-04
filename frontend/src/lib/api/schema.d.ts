@@ -423,6 +423,23 @@ export interface paths {
         patch: operations["update_warehouse_api_v1_warehouses__warehouse_id__patch"];
         trace?: never;
     };
+    "/api/v1/warehouses/{warehouse_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate warehouse */
+        post: operations["reactivate_warehouse_api_v1_warehouses__warehouse_id__reactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/warehouses/{warehouse_id}/inventory": {
         parameters: {
             query?: never;
@@ -494,6 +511,23 @@ export interface paths {
         patch: operations["update_location_api_v1_locations__location_id__patch"];
         trace?: never;
     };
+    "/api/v1/locations/{location_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate storage location */
+        post: operations["reactivate_location_api_v1_locations__location_id__reactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/locations/{location_id}/inventory": {
         parameters: {
             query?: never;
@@ -546,6 +580,23 @@ export interface paths {
         head?: never;
         /** Update product */
         patch: operations["update_product_api_v1_products__product_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/products/{product_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate product */
+        post: operations["reactivate_product_api_v1_products__product_id__reactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/products/{product_id}/batches": {
@@ -616,6 +667,23 @@ export interface paths {
         head?: never;
         /** Update category */
         patch: operations["update_category_api_v1_product_categories__category_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/product-categories/{category_id}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reactivate category */
+        post: operations["reactivate_category_api_v1_product_categories__category_id__reactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/suppliers": {
@@ -3334,6 +3402,10 @@ export interface components {
             signature_timestamp: string;
             /** Ip Address */
             ip_address: string;
+            /** Signer Name */
+            signer_name?: string | null;
+            /** Reason */
+            reason?: string | null;
         };
         /** ExcursionInvestigate */
         ExcursionInvestigate: {
@@ -3945,7 +4017,7 @@ export interface components {
             password: string;
             /**
              * Organization Id
-             * @description Optional: disambiguates users whose email exists in several tenants.
+             * @description Optional: restricts sign-in to this organization.
              */
             organization_id?: string | null;
         };
@@ -5702,6 +5774,8 @@ export interface components {
             country?: string | null;
             /** Manager Id */
             manager_id?: string | null;
+            /** Manager Name */
+            manager_name?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -6821,6 +6895,37 @@ export interface operations {
             };
         };
     };
+    reactivate_warehouse_api_v1_warehouses__warehouse_id__reactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                warehouse_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WarehouseRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     warehouse_inventory_api_v1_warehouses__warehouse_id__inventory_get: {
         parameters: {
             query?: {
@@ -7064,6 +7169,37 @@ export interface operations {
             };
         };
     };
+    reactivate_location_api_v1_locations__location_id__reactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                location_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageLocationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     location_inventory_api_v1_locations__location_id__inventory_get: {
         parameters: {
             query?: never;
@@ -7247,6 +7383,37 @@ export interface operations {
                 "application/json": components["schemas"]["ProductUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reactivate_product_api_v1_products__product_id__reactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -7456,6 +7623,37 @@ export interface operations {
                 "application/json": components["schemas"]["ProductCategoryUpdate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductCategoryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reactivate_category_api_v1_product_categories__category_id__reactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

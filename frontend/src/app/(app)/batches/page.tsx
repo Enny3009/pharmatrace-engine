@@ -20,8 +20,10 @@ function BatchesView() {
   const [f, set] = useUrlState(DEFAULTS);
   const products = useProducts();
   const { productLabel } = useLabels();
-  const expiryBefore = useMemo(
-    () => (f.expiry ? format(addDays(new Date(), Number(f.expiry)), "yyyy-MM-dd") : ""),
+  // "Expires within N days" = from today up to today + N. Already-expired lots have their own
+  // quality-status filter ("Expired"), so they are not mixed in here.
+  const [expiryAfter, expiryBefore] = useMemo(
+    () => (f.expiry ? [format(new Date(), "yyyy-MM-dd"), format(addDays(new Date(), Number(f.expiry)), "yyyy-MM-dd")] : ["", ""]),
     [f.expiry],
   );
 
@@ -38,6 +40,7 @@ function BatchesView() {
               release_status: f.release_status,
               product_id: f.product_id,
               batch_number: f.batch_number,
+              expiry_after: expiryAfter,
               expiry_before: expiryBefore,
               sort_by: f.expiry ? "expiry_date" : "created_at",
               sort_order: (f.expiry ? "asc" : "desc") as "asc" | "desc",

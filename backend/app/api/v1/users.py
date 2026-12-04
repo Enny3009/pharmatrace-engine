@@ -108,15 +108,10 @@ async def create_user(
     current_user: User = require("user.manage"),
 ) -> User:
     email = payload.email.lower().strip()
-    clash = (
-        await db.execute(
-            select(User.id).where(
-                User.organization_id == current_user.organization_id, User.email == email
-            )
+    if await AuthService.email_in_use(db, email):
+        raise DuplicateRequest(
+            "An account with this email address already exists.", code="EMAIL_TAKEN"
         )
-    ).scalar_one_or_none()
-    if clash is not None:
-        raise DuplicateRequest(f"User with email '{email}' already exists.", code="USER_EXISTS")
     role = await _role(db, current_user, payload.role_name)
 
     user = User(

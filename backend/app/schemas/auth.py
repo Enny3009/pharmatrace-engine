@@ -26,7 +26,7 @@ class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(..., min_length=1)
     organization_id: uuid.UUID | None = Field(
-        None, description="Optional: disambiguates users whose email exists in several tenants."
+        None, description="Optional: restricts sign-in to this organization."
     )
 
 

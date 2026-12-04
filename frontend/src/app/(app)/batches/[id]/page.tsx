@@ -88,7 +88,7 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
   });
   const temperature = useQuery({
     queryKey: ["batches", id, "temperature"],
-    queryFn: () => unwrap(api.GET("/api/v1/batches/{id}/temperature", { params: { path: { id }, query: { limit: 100, sort_order: "asc" } } })),
+    queryFn: () => unwrap(api.GET("/api/v1/batches/{id}/temperature", { params: { path: { id }, query: { limit: 100, sort_by: "recorded_at", sort_order: "desc" } } })),
   });
   const certificate = useQuery({
     queryKey: ["certificates", id],
@@ -138,7 +138,8 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
   const g = genealogy.data;
   const days = b ? daysUntil(b.expiry_date) : 0;
   const q = b?.quality_status;
-  const readings = (temperature.data?.items ?? []).map((r) => ({
+  // Fetched newest-first (so the chart always covers the latest 100), drawn oldest-to-newest.
+  const readings = [...(temperature.data?.items ?? [])].reverse().map((r) => ({
     t: dateTime(r.recorded_at),
     temp: Number(r.temperature),
   }));
@@ -357,18 +358,22 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
                       <TH>Signed</TH>
                       <TH>Meaning</TH>
                       <TH>Signer</TH>
+                      <TH>Reason</TH>
                       <TH>Record hash</TH>
                     </TR>
                   </THead>
                   <TBody>
                     {g.signatures.map((s) => (
                       <TR key={String(s.id)}>
-                        <TD>{dateTime(s.signed_at as string)}</TD>
+                        <TD className="whitespace-nowrap">{dateTime(s.signed_at as string)}</TD>
                         <TD>
                           <Badge tone="brand">{humanize(String(s.meaning))}</Badge>
                         </TD>
-                        <TD className="font-mono text-xs">{shortId(String(s.user_id))}</TD>
-                        <TD className="max-w-80 truncate font-mono text-xs" title={String(s.hash)}>
+                        <TD className="whitespace-nowrap text-sm">{s.signer_name ? String(s.signer_name) : shortId(String(s.user_id))}</TD>
+                        <TD className="min-w-48 text-sm">
+                          {s.reason ? String(s.reason) : <span className="text-muted-foreground">Not recorded</span>}
+                        </TD>
+                        <TD className="max-w-40 truncate font-mono text-xs" title={String(s.hash)}>
                           {String(s.hash)}
                         </TD>
                       </TR>

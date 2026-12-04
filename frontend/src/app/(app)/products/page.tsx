@@ -261,6 +261,13 @@ function ProductsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
       ),
   });
   const catName = (id: string | null | undefined) => (id ? (categories.data?.find((c) => c.id === id)?.name ?? "-") : "-");
+  const reactivate = useMutation({
+    mutationFn: (p: Product) => unwrap(api.POST("/api/v1/products/{product_id}/reactivate", { params: { path: { product_id: p.id } } })),
+    onSuccess: (p) => {
+      toast.success(`${p.name} is active again`);
+      void qc.invalidateQueries({ queryKey: ["products"] });
+    },
+  });
 
   return (
     <>
@@ -342,9 +349,13 @@ function ProductsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
                         <Button size="sm" variant="ghost" onClick={() => setForm({ open: true, product: p })}>
                           Edit
                         </Button>
-                        {p.status === "ACTIVE" && (
+                        {p.status === "ACTIVE" ? (
                           <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeactivating(p)}>
                             Deactivate
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="ghost" disabled={reactivate.isPending} onClick={() => reactivate.mutate(p)}>
+                            Reactivate
                           </Button>
                         )}
                       </>
@@ -410,6 +421,14 @@ function CategoriesTab() {
       refresh();
     },
   });
+  const reactivate = useMutation({
+    mutationFn: (c: Category) =>
+      unwrap(api.POST("/api/v1/product-categories/{category_id}/reactivate", { params: { path: { category_id: c.id } } })),
+    onSuccess: (c) => {
+      toast.success(`${c.name} is active again`);
+      refresh();
+    },
+  });
 
   return (
     <>
@@ -445,9 +464,13 @@ function CategoriesTab() {
                     <Button size="sm" variant="ghost" onClick={() => setEditing(c)}>
                       Edit
                     </Button>
-                    {c.status === "ACTIVE" && (
+                    {c.status === "ACTIVE" ? (
                       <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove.mutate(c)}>
                         Deactivate
+                      </Button>
+                    ) : (
+                      <Button size="sm" variant="ghost" disabled={reactivate.isPending} onClick={() => reactivate.mutate(c)}>
+                        Reactivate
                       </Button>
                     )}
                   </Can>

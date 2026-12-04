@@ -133,7 +133,7 @@ Create one user per role (as **Owner**), `POST /users`. Use password `Team-Passw
 {"email": "qa@acme.example.com", "password": "Team-Password-2026!", "first_name": "Quinn",
  "last_name": "QA", "phone": "+4915100000001", "role_name": "QA_OFFICER"}
 ```
-**Expect:** `201` each. Same email again → `409 USER_EXISTS`.
+**Expect:** `201` each. Same email again (in this or any other organization) → `409 EMAIL_TAKEN`.
 
 ### 2.1 Roles and the permission catalog
 - `GET /permissions` → 46 permissions. `GET /roles` → 10 system roles with their permissions.

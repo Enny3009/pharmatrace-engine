@@ -146,3 +146,36 @@ async def deactivate_category(
     await db.commit()
     await db.refresh(category)
     return category
+
+
+@router.post(
+    "/{category_id}/reactivate",
+    response_model=ProductCategoryRead,
+    summary="Reactivate category",
+)
+async def reactivate_category(
+    category_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = require("product.manage"),
+) -> ProductCategory:
+    category = await get_owned(
+        db,
+        ProductCategory,
+        category_id,
+        current_user.organization_id,
+        label="Product category",
+        lock=True,
+    )
+    if category.status == "ACTIVE":
+        raise DomainError("Category is already active.", code="NO_CHANGE", status_code=409)
+    await apply_update(
+        db,
+        category,
+        {"status": "ACTIVE"},
+        actor=current_user,
+        action="PRODUCT_CATEGORY_REACTIVATED",
+        entity_type="PRODUCT_CATEGORY",
+    )
+    await db.commit()
+    await db.refresh(category)
+    return category

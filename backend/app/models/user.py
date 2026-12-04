@@ -126,7 +126,8 @@ class User(Base, UUIDPrimaryKeyMixin, TenantMixin, TimestampMixin):
     )
 
     # Constraints
-    __table_args__ = (UniqueConstraint("organization_id", "email", name="uq_users_org_email"),)
+    # One account per email across all organizations: login and password reset rely on it.
+    __table_args__ = (UniqueConstraint("email", name="uq_users_email"),)
 
     # Relationships
     organization: Mapped["Organization"] = relationship("Organization", back_populates="users")

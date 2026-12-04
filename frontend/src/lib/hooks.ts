@@ -42,19 +42,27 @@ export function clean<T extends Record<string, unknown>>(obj: T): Partial<T> {
   return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== "" && v !== undefined && v !== null)) as Partial<T>;
 }
 
-/* Lookups reused by many forms (cached for a minute). */
-export function useWarehouses() {
+/*
+ * Lookups reused by many screens (cached for a minute).
+ * scope "active" feeds pickers and filters (you can only choose live records);
+ * scope "all" feeds name labels, so history still shows names after a record is deactivated.
+ */
+type Scope = "active" | "all";
+
+export function useWarehouses(scope: Scope = "active") {
   return useQuery({
-    queryKey: ["lookup", "warehouses"],
-    queryFn: () => unwrap(api.GET("/api/v1/warehouses", { params: { query: { limit: 100 } } })),
+    queryKey: ["lookup", "warehouses", scope],
+    queryFn: () =>
+      unwrap(api.GET("/api/v1/warehouses", { params: { query: { limit: 100, status: scope === "all" ? "ALL" : "ACTIVE" } } })),
     staleTime: 60_000,
   });
 }
 
-export function useProducts() {
+export function useProducts(scope: Scope = "active") {
   return useQuery({
-    queryKey: ["lookup", "products"],
-    queryFn: () => unwrap(api.GET("/api/v1/products", { params: { query: { limit: 100 } } })),
+    queryKey: ["lookup", "products", scope],
+    queryFn: () =>
+      unwrap(api.GET("/api/v1/products", { params: { query: { limit: 100, status: scope === "all" ? "ALL" : "ACTIVE" } } })),
     staleTime: 60_000,
   });
 }
@@ -81,25 +89,27 @@ export function useUsers() {
 }
 
 /** Flattens warehouse -> locations into one labelled option list. */
-export function useLocationOptions() {
-  const { data } = useWarehouses();
+export function useLocationOptions(scope: Scope = "active") {
+  const { data } = useWarehouses(scope);
   return React.useMemo(
     () =>
       (data?.items ?? []).flatMap((w) =>
-        w.storage_locations.map((l) => ({
-          id: l.id,
-          warehouseId: w.id,
-          label: `${w.code} / ${l.code}`,
-          zone: l.temperature_zone,
-        })),
+        w.storage_locations
+          .filter((l) => scope === "all" || l.status === "ACTIVE")
+          .map((l) => ({
+            id: l.id,
+            warehouseId: w.id,
+            label: `${w.code} / ${l.code}`,
+            zone: l.temperature_zone,
+          })),
       ),
-    [data],
+    [data, scope],
   );
 }
 
 export function useLabels() {
-  const products = useProducts();
-  const locations = useLocationOptions();
+  const products = useProducts("all");
+  const locations = useLocationOptions("all");
   const productLabel = React.useCallback(
     (id: string) => {
       const p = products.data?.items.find((x) => x.id === id);

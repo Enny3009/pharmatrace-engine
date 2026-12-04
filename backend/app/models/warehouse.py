@@ -18,6 +18,7 @@ from app.models.base import TenantMixin, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
     from app.models.organization import Organization
+    from app.models.user import User
 
 
 class Warehouse(Base, UUIDPrimaryKeyMixin, TenantMixin, TimestampMixin):
@@ -52,6 +53,15 @@ class Warehouse(Base, UUIDPrimaryKeyMixin, TenantMixin, TimestampMixin):
         back_populates="warehouse",
         cascade="all, delete-orphan",
     )
+    # Loaded eagerly (separate SELECT, so row locks on warehouses still work) so every
+    # warehouse response can name its site manager.
+    manager: Mapped["User | None"] = relationship("User", lazy="selectin")
+
+    @property
+    def manager_name(self) -> str | None:
+        if self.manager is None:
+            return None
+        return f"{self.manager.first_name} {self.manager.last_name}".strip()
 
 
 class StorageLocation(Base, UUIDPrimaryKeyMixin, TimestampMixin):

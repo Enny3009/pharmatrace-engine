@@ -4,9 +4,13 @@ Demo data seed: fills one demo organization with realistic data in every workflo
 
 Everything goes through the public HTTP API, so every record carries the same audit trail,
 signatures, outbox events and notifications that a real user would produce. The only
-exception is the optional last step (``--skip-time-travel`` turns it off): to show an
-EXPIRED batch without waiting months, it moves one batch's expiry date into the past in
-the database and then runs the normal expiry sweep, which records the expiry in the ledger.
+exception is the optional last step (``--skip-time-travel`` turns it off), which edits two
+things in the database that the API cannot fake:
+  * deliveries are dated a week back. Sensor readings are back-filled for the last 24 hours,
+    but a seed creates every batch "now", after those readings, so no batch would have any
+    temperature history. Moving receipt/batch/stock creation times back fixes that.
+  * to show an EXPIRED batch without waiting months, one batch's expiry date moves into the
+    past and the normal expiry sweep runs, which records the expiry in the ledger.
 
 Run from ``backend/`` while the stack is up (``docker compose up -d``):
 
@@ -94,6 +98,32 @@ class Session:
 
 def step(title: str) -> None:
     print(f"\n== {title}")
+
+
+DELIVERY_BACKDATE = timedelta(days=7)
+
+
+async def backdate_deliveries(session: Any, org_id: str) -> int:
+    """Moves one organization's receipts, batches and stock rows a week into the past.
+
+    Only creation timestamps move (plus receipt ``received_at``); quantities, statuses and the
+    audit ledger are untouched. Safe to run once per seeded organization.
+    """
+    from sqlalchemy import text
+
+    moved = 0
+    for table, columns in (
+        ("goods_receipts", ("received_at", "created_at", "updated_at")),
+        ("batches", ("created_at", "updated_at")),
+        ("inventory", ("created_at", "updated_at")),
+    ):
+        assignments = ", ".join(f"{c} = {c} - make_interval(days => :days)" for c in columns)
+        result = await session.execute(
+            text(f"UPDATE {table} SET {assignments} WHERE organization_id = :org"),  # noqa: S608
+            {"days": DELIVERY_BACKDATE.days, "org": org_id},
+        )
+        moved += result.rowcount or 0
+    return moved
 
 
 # --------------------------------------------------------------------------- reference data
@@ -1363,6 +1393,26 @@ class Seeder:
         print("   approval threads, 3 API keys (1 revoked), 6 export jobs")
 
     # ------------------------------------------------------------------ 12. time travel
+    def backdate_deliveries(self) -> None:
+        step("Deliveries dated a week back (so batches have temperature history)")
+        try:
+            from app.core import database as db_module
+        except Exception as exc:  # noqa: BLE001
+            print(f"   skipped: backend package not importable ({exc})")
+            return
+
+        async def run() -> int:
+            factory = db_module.worker_sessionmaker()
+            async with factory() as session:
+                moved = await backdate_deliveries(session, self.org_id)
+                await session.commit()
+                return moved
+
+        try:
+            print(f"   {asyncio.run(run())} receipts, batches and stock rows moved back 7 days")
+        except Exception as exc:  # noqa: BLE001
+            print(f"   skipped: could not reach the database ({exc})")
+
     def expire_one_batch(self) -> None:
         step("Expired batch (demo time travel + normal expiry sweep)")
         try:
@@ -1412,6 +1462,7 @@ class Seeder:
             self.compliance()
             self.extras()
             if self.time_travel:
+                self.backdate_deliveries()
                 self.expire_one_batch()
         self.summary()
 

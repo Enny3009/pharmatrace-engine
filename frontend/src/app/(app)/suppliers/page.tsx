@@ -130,6 +130,15 @@ const ACTION_COPY: Record<Action, { title: string; label: string; optional?: boo
   delete: { title: "Deactivate supplier", label: "Reason", destructive: true, confirm: "Deactivate" },
 };
 
+const SUCCESS: Record<Action, (name: string) => string> = {
+  review: (n) => `${n} is now under qualification review`,
+  approve: (n) => `${n} is approved. Purchase orders can now be raised.`,
+  reject: (n) => `${n} was rejected`,
+  suspend: (n) => `${n} is suspended. No new purchase orders until reactivated.`,
+  reactivate: (n) => `${n} is active again`,
+  delete: (n) => `${n} was deactivated`,
+};
+
 function SuppliersView() {
   const qc = useQueryClient();
   const [f, set] = useUrlState(DEFAULTS);
@@ -159,7 +168,7 @@ function SuppliersView() {
     if (a === "suspend") await unwrap(api.POST("/api/v1/suppliers/{supplier_id}/suspend", { ...path, body: { reason: text } }));
     if (a === "reactivate") await unwrap(api.POST("/api/v1/suppliers/{supplier_id}/reactivate", { ...path, body: { reason: text } }));
     if (a === "delete") await unwrap(api.DELETE("/api/v1/suppliers/{supplier_id}", { params: { path: { supplier_id: s.id }, query: { reason: text } } }));
-    toast.success(`${ACTION_COPY[a].title}: done`);
+    toast.success(SUCCESS[a](s.name));
     void qc.invalidateQueries({ queryKey: ["suppliers"] });
     void qc.invalidateQueries({ queryKey: ["lookup", "suppliers"] });
   }
@@ -223,11 +232,12 @@ function SuppliersView() {
                   {list.data.items.map((s) => {
                     const c = s.compliance_status;
                     const items: [Action, boolean][] = [
-                      ["review", canApprove && c === "PENDING"],
+                      // A rejected supplier can be re-qualified: it goes back under review.
+                      ["review", canApprove && (c === "PENDING" || c === "REJECTED")],
                       ["approve", canApprove && (c === "PENDING" || c === "UNDER_REVIEW")],
                       ["reject", canApprove && (c === "PENDING" || c === "UNDER_REVIEW")],
                       ["suspend", canManage && s.status === "ACTIVE"],
-                      ["reactivate", canManage && s.status === "SUSPENDED"],
+                      ["reactivate", canManage && (s.status === "SUSPENDED" || s.status === "INACTIVE")],
                     ];
                     return (
                       <TR key={s.id}>

@@ -229,6 +229,29 @@ async def deactivate_warehouse(
     return await _reload_wh(db, warehouse.id)
 
 
+@router.post(
+    "/{warehouse_id}/reactivate", response_model=WarehouseRead, summary="Reactivate warehouse"
+)
+async def reactivate_warehouse(
+    warehouse_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = require("warehouse.manage"),
+) -> Warehouse:
+    warehouse = await _warehouse(db, current_user.organization_id, warehouse_id, lock=True)
+    if warehouse.status == "ACTIVE":
+        raise DomainError("Warehouse is already active.", code="NO_CHANGE", status_code=409)
+    await apply_update(
+        db,
+        warehouse,
+        {"status": "ACTIVE"},
+        actor=current_user,
+        action="WAREHOUSE_REACTIVATED",
+        entity_type="WAREHOUSE",
+    )
+    await db.commit()
+    return await _reload_wh(db, warehouse.id)
+
+
 @router.get(
     "/{warehouse_id}/inventory",
     response_model=PaginatedResponse[InventoryRead],
@@ -442,6 +465,39 @@ async def deactivate_location(
         {"status": "INACTIVE"},
         actor=current_user,
         action="STORAGE_LOCATION_DEACTIVATED",
+        entity_type="STORAGE_LOCATION",
+    )
+    await db.commit()
+    await db.refresh(location)
+    return location
+
+
+@locations_router.post(
+    "/{location_id}/reactivate",
+    response_model=StorageLocationRead,
+    summary="Reactivate storage location",
+)
+async def reactivate_location(
+    location_id: uuid.UUID,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = require("warehouse.manage"),
+) -> StorageLocation:
+    location = await _location(db, current_user.organization_id, location_id, lock=True)
+    if location.status == "ACTIVE":
+        raise DomainError("Location is already active.", code="NO_CHANGE", status_code=409)
+    warehouse = await db.get(Warehouse, location.warehouse_id)
+    if warehouse is not None and warehouse.status != "ACTIVE":
+        raise DomainError(
+            f"The warehouse '{warehouse.name}' is inactive. Reactivate the warehouse first.",
+            code="WAREHOUSE_INACTIVE",
+            status_code=409,
+        )
+    await apply_update(
+        db,
+        location,
+        {"status": "ACTIVE"},
+        actor=current_user,
+        action="STORAGE_LOCATION_REACTIVATED",
         entity_type="STORAGE_LOCATION",
     )
     await db.commit()

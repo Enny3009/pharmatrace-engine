@@ -83,6 +83,12 @@ async def register_tenant(
             "An organization with this regulatory license number is already registered.",
             code="ORGANIZATION_EXISTS",
         )
+    if await AuthService.email_in_use(db, payload.admin_email):
+        raise DuplicateRequest(
+            "An account with this email address already exists. "
+            "Sign in or reset your password instead.",
+            code="EMAIL_TAKEN",
+        )
 
     genesis_seed = f"{payload.license_number}:{payload.legal_name}:{datetime.now(UTC).isoformat()}:{uuid.uuid4()}"
     org = Organization(
