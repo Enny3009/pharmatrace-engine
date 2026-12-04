@@ -1,3 +1,29 @@
+# PharmaTrace: full stack (backend services + web console).
+# Run from this folder. Compose reads ${VARIABLES} from ./.env, which links to backend/.env.
+name: pharmatrace
+
+x-app-env: &app-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  MINIO_ENDPOINT: minio:9000
+  EMAIL_BACKEND: smtp
+  SMTP_HOST: mailpit
+  SMTP_PORT: 1025
+
+x-infra-deps: &infra-deps
+  postgres:
+    condition: service_healthy
+  redis:
+    condition: service_healthy
+  rabbitmq:
+    condition: service_healthy
+  minio:
+    condition: service_healthy
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -7,7 +33,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-secure_pharmatrace_pass_2026}
       POSTGRES_DB: ${POSTGRES_DB:-pharmatrace_db}
     ports:
-      - "5433:5432"
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +46,7 @@ services:
     image: redis:7.2-alpine
     container_name: pharmatrace-redis
     ports:
-      - "6379:6379"
+      - "${REDIS_HOST_PORT:-6380}:6379"
     volumes:
       - redisdata:/data
     command: >
@@ -37,8 +63,8 @@ services:
     image: rabbitmq:3.13-management-alpine
     container_name: pharmatrace-rabbitmq
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "${RABBITMQ_HOST_PORT:-5672}:5672"
+      - "${RABBITMQ_UI_HOST_PORT:-15672}:15672"
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-pharma_rabbit}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-pharma_rabbit_secure}
@@ -50,55 +76,162 @@ services:
       timeout: 5s
       retries: 5
 
+  # S3-compatible WORM object store for Certificates of Analysis and report exports.
+  # MinIO no longer publishes public container images; this pinned build is a maintained
+  # archive of the official server. Override with MINIO_IMAGE if you mirror your own.
   minio:
-    image: quay.io/minio/minio:latest
+    image: ${MINIO_IMAGE:-bitnamilegacy/minio:2025.7.23}
     container_name: pharmatrace-minio
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin_secure}
-    command: server /data --console-address ":9001"
+      MINIO_CONSOLE_PORT_NUMBER: "9001"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${MINIO_HOST_PORT:-9000}:9000"
+      - "${MINIO_UI_HOST_PORT:-9001}:9001"
     volumes:
-      - miniodata:/data
+      - minio_objects:/bitnami/minio/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:9000/minio/health/live || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/minio/health/live || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  api:
+  # Local SMTP sink: every email the platform sends is viewable at http://localhost:8026
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: pharmatrace-mailpit
+    ports:
+      - "${MAILPIT_SMTP_HOST_PORT:-1026}:1025"
+      - "${MAILPIT_UI_HOST_PORT:-8026}:8025"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8025/livez"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # One-shot job: applies Alembic migrations before the API and workers start.
+  migrate:
     build:
-      context: .
+      context: ./backend
       dockerfile: docker/Dockerfile.api
-    container_name: pharmatrace-api
-    restart: always
+    container_name: pharmatrace-migrate
     depends_on:
       postgres:
         condition: service_healthy
-      redis:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      minio:
-        condition: service_healthy
-    env_file:
-      - .env
+    env_file: ./backend/.env
+    environment: *app-env
+    command: alembic upgrade head
+    restart: "no"
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile.api
+    container_name: pharmatrace-api
+    restart: unless-stopped
+    depends_on:
+      <<: *infra-deps
+      migrate:
+        condition: service_completed_successfully
+    env_file: ./backend/.env
     environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: 5672
-      MINIO_ENDPOINT: minio:9000
+      <<: *app-env
+      # Trust X-Forwarded-For only from containers on the compose network (the web BFF),
+      # so audit entries and rate limits see the real client IP. Narrow this in production.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12}
     ports:
-      - "8000:8000"
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+      - "${API_HOST_PORT:-8000}:8000"
+
+  # Executes outbox relay, notifications, certificates, sweeps and exports.
+  # q.pharma.dlx is deliberately NOT consumed: dead letters wait there for inspection/replay.
+  worker:
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile.worker
+    container_name: pharmatrace-worker
+    restart: unless-stopped
+    depends_on:
+      <<: *infra-deps
+      migrate:
+        condition: service_completed_successfully
+    env_file: ./backend/.env
+    environment:
+      <<: *app-env
+      PROMETHEUS_MULTIPROC_DIR: /app/var/prometheus
+    # Multiprocess metric files must be cleared before Python imports prometheus_client.
+    command:
+      - sh
+      - -c
+      - >-
+        rm -f /app/var/prometheus/*.db &&
+        exec celery -A app.workers.celery_app.celery_app worker --loglevel=info
+        -Q q.pharma.outbox,q.pharma.compliance,q.pharma.notifications,q.pharma.reports
+        --concurrency=4
+
+  beat:
+    build:
+      context: ./backend
+      dockerfile: docker/Dockerfile.worker
+    container_name: pharmatrace-beat
+    restart: unless-stopped
+    depends_on:
+      <<: *infra-deps
+      migrate:
+        condition: service_completed_successfully
+    env_file: ./backend/.env
+    environment: *app-env
+    command: >
+      celery -A app.workers.celery_app.celery_app beat --loglevel=info
+             --schedule=/app/var/celerybeat-schedule
+
+  # ---------------------------------------------------------------- web console
+  # Next.js BFF: holds the session in httpOnly cookies and proxies /api/v1/* to the API.
+  web:
+    build:
+      context: ./frontend
+    container_name: pharmatrace-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      BACKEND_URL: http://api:8000
+      # Plain http on localhost; set to true behind TLS so cookies are Secure.
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ports:
+      - "${WEB_HOST_PORT:-3001}:3000"
+
+  # ---------------------------------------------------------------- observability (optional)
+  # docker compose --profile observability up -d
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: pharmatrace-prometheus
+    profiles: ["observability"]
+    volumes:
+      - ./backend/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "${PROMETHEUS_HOST_PORT:-9090}:9090"
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: pharmatrace-grafana
+    profiles: ["observability"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-pharmatrace}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./backend/observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./backend/observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_HOST_PORT:-3002}:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   pgdata:
   redisdata:
   rabbitmqdata:
-  miniodata:
+  minio_objects:

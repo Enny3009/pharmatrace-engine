@@ -1,6 +1,6 @@
 # PharmaTrace Enterprise Ledger
 
-PharmaTrace is an FDA 21 CFR Part 11 compliant pharmaceutical supply chain and inventory ledger. Designed for biopharmaceutical manufacturers and cGMP distribution networks, this backend engine guarantees strict data integrity, handles concurrent stock allocations, and maintains an immutable cryptographic audit trail.
+PharmaTrace is a pharmaceutical supply chain and inventory ledger designed around FDA 21 CFR Part 11 and EU GMP Annex 11 data-integrity controls (electronic signatures, re-authentication, tamper-evident audit trail). Designed for biopharmaceutical manufacturers and cGMP distribution networks, this backend engine guarantees strict data integrity, handles concurrent stock allocations, and maintains an immutable cryptographic audit trail.
 
 ## Core Architecture
 
@@ -41,10 +41,63 @@ All mutation endpoints (`POST`, `PATCH`) enforce idempotency.
 * **Cold-Chain Excursions:** IoT temperature ingestions automatically quarantine physical storage locations and trigger compliance incidents if thresholds are breached for >15 minutes or exceed a critical delta.
 * **Celery Beat Sweeps:** Scheduled background workers execute 30-day expiry sweeps, notifying QA officers of approaching deadlines.
 
+## Repository Layout
+
+```
+pharmatrace/
+├── backend/             FastAPI API, Celery workers, migrations, tests, Dockerfiles, monitoring config
+│   ├── app/             application code
+│   ├── migrations/      Alembic migrations
+│   ├── tests/           pytest suite
+│   ├── docker/          API and worker images
+│   └── observability/   Prometheus + Grafana provisioning
+├── frontend/            Next.js web console (App Router, TypeScript, typed API client)
+├── docs/                test guides: MANUAL_TEST_GUIDE.md (API) and FRONTEND_TEST_GUIDE.md (web console)
+└── docker-compose.yml   runs the whole stack (infrastructure, backend and web console)
+```
+
 ## Local Development Setup
 
 1. **Clone and configure the environment:**
    ```bash
-   git clone [https://github.com/yourusername/pharmatrace-engine.git](https://github.com/yourusername/pharmatrace-engine.git)
-   cd pharmatrace-engine
-   cp .env.example .env
+   git clone https://github.com/Enny3009/pharmatrace-engine.git pharmatrace
+   cd pharmatrace
+   cp backend/.env.example backend/.env
+   ln -s backend/.env .env          # docker compose reads its ${VARIABLES} from ./.env
+   ```
+
+2. **Start everything** (Postgres, Redis, RabbitMQ, MinIO, Mailpit, API, workers, web console):
+   ```bash
+   docker compose up -d --build
+   ```
+   Web console: http://localhost:3001 · API docs: http://localhost:8000/api/v1/docs
+
+   **Or, for day-to-day development** (code changes apply without rebuilding images), run the
+   backend from its virtualenv and the web console with the Next.js dev server, in two terminals:
+   ```bash
+   cd backend && chmod +x start.sh && ./start.sh   # infrastructure in Docker; API, worker, beat locally
+   cd frontend && npm run dev                      # http://localhost:3001 (uses frontend/.env.local)
+   ```
+   Logs go to `backend/logs/backend.log` (every backend process, tagged `[api]`, `[worker]`,
+   `[beat]`, `[setup]`) and `frontend/logs/dev.log`. `./start.sh stop | restart | status | logs`
+   manage the backend; `./start.sh -d` starts it in the background.
+
+3. **Demo data** (optional): a separate demo organization with data in every workflow state, created through the API:
+   ```bash
+   cd backend && .venv/bin/python scripts/seed_demo.py
+   ```
+   Sign in as `owner@meridian.example.com` / `PharmaDemo2026!` (logins for every role are printed at the end and listed in `docs/FRONTEND_TEST_GUIDE.md`, section 0.3).
+
+4. **Backend tests** (from `backend/`):
+   ```bash
+   cd backend
+   python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+   .venv/bin/pytest -v
+   ```
+
+5. **Frontend checks** (from `frontend/`):
+   ```bash
+   cd frontend
+   npm ci
+   npm run typecheck && npm run lint && npm test && npm run build
+   ```
