@@ -1,21 +1,32 @@
-# PharmaTrace – Web Console Test Guide (A–Z)
+# PharmaTrace – Web Console Test Guide
 
-A complete, hands-on test of everything the web console can do, screen by screen, role by role.
-Each step has a checkbox and the result you should see. Tick it when it matches; when it does not,
-write it in the **Issue log** at the end (step number, what you saw, a screenshot if useful).
+A hands-on test of everything the web console does, screen by screen and role by role.
 
-The backend checks in `MANUAL_TEST_GUIDE.md` (Parts 0–16) test the API directly. This guide tests
-the same platform the way a person uses it. You do not need Swagger or curl here, except in the
-few steps marked **(terminal)**.
+**How to use this guide**
+
+1. Read **Part 1** once. It explains what PharmaTrace is for and, most importantly, *why* a button is
+   sometimes missing, greyed out or refused. Most "is this a bug?" questions are answered there.
+2. Do the **15-minute walkthrough** in **Part 2**. It follows one medicine from order to dispatch and
+   shows how the pages connect.
+3. Work through sections **A–Z**. Each section starts with *what the page is for* and *what you need
+   before you start*, so you can do any section on its own, in any order.
+4. Keep the **progress tracker** (Part 3) up to date: **Passed**, **Retest** or **Not started**.
+   When something does not match, add it to the **Issue log** at the end.
+
+The API-level checks are in `MANUAL_TEST_GUIDE.md`. This guide tests the same platform the way a
+person uses it. You only need a terminal for the few steps marked **(terminal)**.
 
 ---
 
 ## Contents
 
-- [0. Before you start](#0-before-you-start)
+- [Part 0. Before you start](#part-0-before-you-start)
+- [Part 1. How PharmaTrace works](#part-1-how-pharmatrace-works)
+- [Part 2. 15-minute walkthrough: one medicine from order to dispatch](#part-2-15-minute-walkthrough-one-medicine-from-order-to-dispatch)
+- [Part 3. Progress tracker](#part-3-progress-tracker)
 - [A. Sign-in, registration and passwords](#a-sign-in-registration-and-passwords)
 - [B. Layout, navigation and look](#b-layout-navigation-and-look)
-- [C. Role-based menus (one pass per role)](#c-role-based-menus-one-pass-per-role)
+- [C. Role-based menus](#c-role-based-menus)
 - [D. Dashboard](#d-dashboard)
 - [E. Products and categories](#e-products-and-categories)
 - [F. Warehouses and storage locations](#f-warehouses-and-storage-locations)
@@ -24,30 +35,30 @@ few steps marked **(terminal)**.
 - [I. Receiving and QA inspection](#i-receiving-and-qa-inspection)
 - [J. Batches, release and electronic signatures](#j-batches-release-and-electronic-signatures)
 - [K. Inventory, FEFO and stock movements](#k-inventory-fefo-and-stock-movements)
-- [L. Transfers and cycle counts](#l-transfers-and-cycle-counts)
-- [M. Approvals inbox](#m-approvals-inbox)
-- [N. Cold chain: excursions, readings, sensors](#n-cold-chain-excursions-readings-sensors)
+- [L. Transfers and stock counts](#l-transfers-and-stock-counts)
+- [M. Approvals](#m-approvals)
+- [N. Cold chain](#n-cold-chain)
 - [O. Compliance incidents and rules](#o-compliance-incidents-and-rules)
-- [P. Audit trail and integrity](#p-audit-trail-and-integrity)
+- [P. Audit trail](#p-audit-trail)
 - [Q. Notifications and email](#q-notifications-and-email)
 - [R. Reports and exports](#r-reports-and-exports)
-- [S. System health (outbox and dead letters)](#s-system-health-outbox-and-dead-letters)
-- [T. Users, roles and permissions](#t-users-roles-and-permissions)
+- [S. System health](#s-system-health)
+- [T. Users and roles](#t-users-and-roles)
 - [U. API keys](#u-api-keys)
 - [V. Account settings and sessions](#v-account-settings-and-sessions)
-- [W. Full lifecycle in your own organization (end to end)](#w-full-lifecycle-in-your-own-organization-end-to-end)
+- [W. Full lifecycle in a brand-new organization](#w-full-lifecycle-in-a-brand-new-organization)
 - [X. Security behaviour](#x-security-behaviour)
-- [Y. Errors, empty states, mobile and accessibility](#y-errors-empty-states-mobile-and-accessibility)
+- [Y. Errors, empty states, phones and keyboard](#y-errors-empty-states-phones-and-keyboard)
 - [Z. Wrap-up](#z-wrap-up)
 - [Issue log](#issue-log)
 
 ---
 
-## 0. Before you start
+## Part 0. Before you start
 
-### 0.1 Run the stack
+### 0.1 Start the system
 
-Terminal 1, backend (infrastructure in Docker, API + worker + beat locally):
+Terminal 1, backend:
 ```bash
 cd ~/pharmatrace/backend
 ./start.sh                      # or ./start.sh -d to run it in the background
@@ -55,594 +66,824 @@ cd ~/pharmatrace/backend
 Terminal 2, web console:
 ```bash
 cd ~/pharmatrace/frontend
-npm run preview                 # builds once (a few minutes), then fast: http://localhost:3001
+npm run preview                 # builds once (a few minutes), then every page is fast
 ```
-`npm run dev` also works but builds each page the first time you open it, so first visits are slow.
+`npm run dev` also works, but it builds each page the first time you open it, so first visits take
+several seconds. That slowness is the development server, not the app.
 
 - [ ] 0.1.1 `./start.sh` ends with `backend ready: API http://localhost:8000/api/v1/docs`.
 - [ ] 0.1.2 http://localhost:3001 opens the sign-in page.
 
-### 0.2 Demo data
+### 0.2 Use a fresh demo organization
 
-The demo organization **Meridian Biologics (Demo)** holds records in every state, so every screen has
-something to look at. If you have not created it yet:
+The demo organization **Meridian Biologics** holds records in every state (an approved purchase
+order, a quarantined batch, an open excursion and so on), so every screen has something to show.
+
+Testing changes those records: once you cancel the approved demo purchase order, it is no longer
+there to cancel. For a full run, create a fresh copy of the demo first:
 ```bash
-cd ~/pharmatrace/backend && .venv/bin/python scripts/seed_demo.py
+cd ~/pharmatrace/backend && .venv/bin/python scripts/seed_demo.py --org-suffix 2
 ```
+This creates **Meridian Biologics 2**. Its logins are the ones below with `meridian2` instead of
+`meridian` (for example `owner@meridian2.example.com`), with the same password. Use a new suffix
+(3, 4, …) whenever you want a clean start. Record names in this guide refer to a fresh organization.
 
 ### 0.3 Accounts
 
 Password for every demo account: **`PharmaDemo2026!`**
 
-| Login | Role | Main use in this guide |
-|---|---|---|
-| `owner@meridian.example.com` | OWNER | everything, users, API keys, system health |
-| `admin@meridian.example.com` | ADMIN | batch release, second approver |
-| `inventory@meridian.example.com` | INVENTORY_MANAGER | counts, write-offs, adjustment approvals |
-| `warehouse@meridian.example.com` | WAREHOUSE_STAFF | receiving, issuing, transfers, sensors |
-| `warehouse2@meridian.example.com` | WAREHOUSE_STAFF | second operator |
-| `procurement@meridian.example.com` | PROCUREMENT_OFFICER | suppliers, purchase orders |
-| `qa@meridian.example.com` | QA_OFFICER | inspections, quarantine, supplier approval |
-| `compliance@meridian.example.com` | COMPLIANCE_OFFICER | incidents, rules, excursions, recall |
-| `manager@meridian.example.com` | MANAGER | PO and transfer approvals |
-| `lab@meridian.example.com` | LAB_TECHNICIAN | QC sample issues |
-| `auditor@meridian.example.com` | VIEWER | read-only |
-| `former.employee@meridian.example.com` | deactivated | must not be able to sign in |
+| Login | Person | Role | What they mostly do |
+|---|---|---|---|
+| `owner@meridian.example.com` | Olivia Carter | Owner | everything, including users, API keys, system health |
+| `admin@meridian.example.com` | Grace Okafor | Admin | everything; used here to release batches |
+| `manager@meridian.example.com` | Thomas Brennan | Manager | approves purchase orders, transfers, count corrections |
+| `procurement@meridian.example.com` | Daniel Mensah | Procurement officer | suppliers and purchase orders |
+| `warehouse@meridian.example.com` | Sofia Reyes | Warehouse staff | receiving deliveries, issuing, transfers, sensors |
+| `warehouse2@meridian.example.com` | Liam O'Brien | Warehouse staff | a second warehouse person |
+| `inventory@meridian.example.com` | Marcus Lindqvist | Inventory manager | stock counts, write-offs, approving corrections |
+| `qa@meridian.example.com` | Hannah Fischer | QA officer | inspections, quarantine, supplier approval, release |
+| `compliance@meridian.example.com` | Amara Nwosu | Compliance officer | incidents, rules, excursions, recalls |
+| `lab@meridian.example.com` | Yuki Tanaka | Lab technician | takes QC samples from stock |
+| `auditor@meridian.example.com` | Elena Rossi | Viewer | read-only |
+| `former.employee@meridian.example.com` | Victor Hale | (deactivated) | must not be able to sign in |
 
 ### 0.4 Two people at once
 
-Many rules need a *second person* (separation of duties). Use two browsers, or one normal and one
-private window, so two users are signed in at the same time. Sessions live in cookies, so a private
-window is a fully separate session.
+Many actions need a **second person** (see Part 1.3). Use two browsers, or a normal and a private
+window, so two people are signed in at the same time. Each private window is a separate session.
 
 ### 0.5 Helpful side tools
 
-| Tool | URL | Use |
+| Tool | Address | Use |
 |---|---|---|
 | Mailpit | http://localhost:8026 | every email the platform sends |
-| MinIO console | http://localhost:9001 (`minioadmin` / `minioadmin_secure`) | certificates and export files |
-| Backend log | `backend/logs/backend.log` | what the API and worker did |
+| MinIO console | http://localhost:9001 (`minioadmin` / `minioadmin_secure`) | stored certificates and export files |
+| Backend log | `backend/logs/backend.log` | what the API and background workers did |
 | Frontend log | `frontend/logs/dev.log` or `frontend/logs/preview.log` | what the web server did |
 
-### 0.6 Demo records you will meet
+---
 
-| Thing | Demo record | State |
+## Part 1. How PharmaTrace works
+
+### 1.1 What the system is for
+
+PharmaTrace tracks medicines through a pharmaceutical warehouse and proves, for every unit, that it
+was bought from a qualified supplier, checked on arrival, released by an authorised person, stored
+at the right temperature and handled by named people. Regulators (FDA 21 CFR Part 11, EU GMP Annex 11)
+require that proof.
+
+A medicine's journey, and the page where each step happens:
+
+```
+Supplier qualified ─► Purchase order ─► Delivery received ─► QA inspection ─► Batch released ─► Stock
+  (Suppliers)        (Purchase orders)    (Receiving)         (Receiving)       (Batches)      (Inventory)
+                                                                                                  │
+          Issue to a customer or lab, move between sites, count and correct, write off  ◄────────┘
+                     (Inventory, Transfers & counts, Approvals)
+
+Running alongside the whole time:
+  Cold chain   sensors watch every storage location; out-of-range readings open "excursions"
+               and can automatically quarantine the batches stored there
+  Compliance   quality incidents and the automatic rules that raise them
+  Audit trail  a tamper-evident record of every change, with who did it and when
+```
+
+| Page | What it is for | Who mostly uses it |
 |---|---|---|
-| Batch | `MRV24E15` mRNA vaccine, `VAR24F03` varicella, `PCM24B11` paracetamol, `ADA24D02` adalimumab | released |
-| Batch | `INS24C07` insulin | released, expires in about 3 weeks |
-| Batch | `INS24C02` insulin (Dublin) | released, expires in about 8 weeks |
-| Batch | `INS24C19` insulin | quarantined, lifted, then released again |
-| Batch | `AMX24A01` amoxicillin | released, partially accepted (5,000 of 5,200) |
-| Batch | `CART24G01` CAR-T | accepted, **awaiting release** |
-| Batch | `CEF24H09` ceftriaxone | **quarantined** by QA |
-| Batch | `ADA24D05` adalimumab (Dublin C-REF-02) | **quarantined automatically** by a temperature excursion |
-| Batch | `OND24J05` ondansetron | **recalled** |
-| Batch | `SAL24K12` saline | **rejected** |
-| Batch | `IBU24L08` ibuprofen | **expired** |
-| Purchase order | `PO-24001` received · `PO-24002/3/4` partially received · `PO-24010` draft · `PO-24011` pending approval · `PO-24012` rejected · `PO-24013` approved · `PO-24014`, `PO-24015` cancelled | |
-| Supplier | Pacific API Traders pending · Baltic Pharma under review · Rapid Meds rejected · Coastal Medical suspended · four approved | |
-| Excursion | Dublin C-REF-02 **open, critical** · Boston F-FRZ-02 investigating · RTP C-REF-04 resolved · RTP C-REF-03 closed | |
+| Dashboard | What needs attention today | everyone |
+| Inventory | How much of each batch is where; issuing, moving, counting and writing off stock | warehouse, inventory manager |
+| Batches | Each received batch: its expiry, quality status, release decision and history | QA |
+| Receiving | Deliveries that arrived against a purchase order, waiting for QA to inspect and accept | warehouse, QA |
+| Transfers & counts | Moving stock between locations, and corrections found by stock counts | warehouse, inventory manager |
+| Purchase orders | Ordering from suppliers; drafting, approving, receiving | procurement, manager |
+| Suppliers | Who you may buy from and whether they are approved | procurement, QA |
+| Approvals | Everything waiting for a second person's decision, in one list | manager, QA |
+| Cold chain | Temperature readings, out-of-range events (excursions) and the sensors | warehouse, compliance |
+| Compliance | Quality incidents from report to closure, and the automatic rules | compliance, QA |
+| Audit trail | Every change ever made, and a check that nobody altered the record | QA, auditors |
+| Products, Warehouses | Master data: what you stock and where it can be stored | inventory manager |
+| Reports | Ready-made reports and Excel/CSV exports | managers |
+| System health | Whether events reach connected systems | administrators |
+| Users & roles, API keys | Who can sign in, what each role may do, and system-to-system access | owner, admin |
+
+### 1.2 Why a button is missing, greyed out or refused
+
+There are four reasons, and each one looks different on screen.
+
+| What you see | Why | Example |
+|---|---|---|
+| **The menu item or button is not there at all** | Your **role** does not have that permission. The page only offers what you are allowed to do. | Procurement has no **Batches** menu. The Viewer sees no **New …** buttons. Warehouse staff see no **Inspect** button on a delivery. |
+| **The button is not there for this record** | The record is in a **status** where that action makes no sense. | **Receive goods** appears only after a purchase order is approved. **Cancel PO** disappears once goods have arrived. **Release** appears only on a batch that is waiting for release. |
+| **The button is there but greyed out**, or the action is **refused** with a message about another person | **Separation of duties**: a second person must do or check this step (see 1.3). | You created a purchase order, so you cannot approve it yourself. |
+| **The action is refused with a message** | A **business rule** about the data. The message says what to do instead. | Deactivating a product that still has stock; receiving more than was ordered; accepting an already-expired batch. |
+
+When a status hides a button, Part 1.4 lists which buttons each status offers.
+
+### 1.3 Separation of duties (the "second person" rules)
+
+Pharmaceutical rules require that no single person can complete a critical process alone.
+
+| Rule | What happens if you try |
+|---|---|
+| The author of a purchase order cannot approve or reject it | **Approve** and **Reject** are greyed out, with the hint "You created this PO: another person must approve it" |
+| The person who logged a delivery cannot inspect, accept or reject it | refused with a message |
+| The person who inspected a delivery cannot release the resulting batch | refused with a message |
+| The requester of a transfer or count correction cannot approve it | the buttons are greyed out for them |
+| The person who resolved an incident or excursion cannot close it | refused: someone else must verify and close it |
+
+Separation of duties only shows up for people who have *both* permissions. The owner and admin can
+do everything, so they are the easiest way to see these rules in action.
+
+### 1.4 Which buttons each status offers
+
+**Purchase order**
+
+| Status | Buttons (for people with the right role) |
+|---|---|
+| Draft | Submit, Cancel PO, Delete draft; lines can be added and removed |
+| Pending approval | Approve, Reject (by someone other than the author), Cancel PO |
+| Approved | Receive goods, Cancel PO |
+| Partially received | Receive goods only (goods have arrived, so it can no longer be cancelled) |
+| Received, Rejected, Cancelled | none (finished) |
+
+**Delivery (goods receipt)**
+
+| Status | Buttons |
+|---|---|
+| Pending | Inspect, Reject |
+| Inspected (passed or conditional) | Accept, Reject |
+| Accepted, Partially accepted, Rejected | none (finished) |
+
+**Batch**
+
+| Quality status | Buttons |
+|---|---|
+| Pending (waiting for release) | Release (with electronic signature), Quarantine, Reject |
+| Approved (released) | Quarantine, Recall |
+| Quarantined | Lift hold (returns it to Pending, so it must be released again), Reject, Recall |
+| Recalled, Rejected, Expired | none (permanent) |
+
+### 1.5 Electronic signatures
+
+Releasing a batch and writing off stock need your password again. This is an **electronic
+signature** under 21 CFR Part 11: it records who signed, what the signature means (for example
+"Final release"), when, and why. A wrong password is refused and the failed attempt is recorded.
+
+---
+
+## Part 2. 15-minute walkthrough: one medicine from order to dispatch
+
+You will order 100 doses of the Spikevax mRNA vaccine, receive them, check them, release them and
+send 10 out, signing in as six different people. Use two windows (Part 0.4). Replace `1204` below
+with today's date (month and day) so the numbers are new each time.
+
+- [ ] **2.1 Order** (`procurement@`). **Purchase orders → New purchase order.** Supplier *Helix
+  Vaccines GmbH*, PO number `PO-WALK-1204`, expected delivery next week, one line: *Spikevax mRNA
+  COVID-19 Vaccine*, 100 units at 19.50. **Create draft**, then **Submit**.
+  → Status *Pending approval*. Daniel cannot approve his own order.
+- [ ] **2.2 Approve** (`manager@`, second window). Open `PO-WALK-1204` → **Approve** with a short
+  comment. → Status *Approved*. **Receive goods** now appears for warehouse staff.
+- [ ] **2.3 Receive** (`warehouse@`). Open the order → **Receive goods**: warehouse *WH-RTP*,
+  receipt number `GRN-WALK-1204`, location *U-ULT-02*, quantity 100 → **Log receipt**.
+  → The order is *Received*; the delivery waits on **Receiving** with status *Pending*.
+- [ ] **2.4 Inspect** (`qa@`). **Receiving** → open `GRN-WALK-1204` → **Inspect** → result
+  *Passed*, a short observation → **Record result**. → Status *Inspected*.
+- [ ] **2.5 Accept** (`qa@`). **Accept** → batch number `MRV-WALK-1204`, lot number
+  `LOT-WALK-1204`, manufacturing date last month, expiry date next year, accept all 100.
+  → Status *Accepted*. A new batch exists, but nobody may use it until it is released.
+- [ ] **2.6 Release** (`admin@`). **Batches** → `MRV-WALK-1204` → **Release** → release notes and
+  your password → sign. → *Approved / Released*. (Hannah inspected it, so she may not release it.)
+- [ ] **2.7 Dispatch** (`warehouse@`). **Inventory** → find the `MRV-WALK-1204` row → **…** →
+  **Issue stock**: 10 units, purpose *Dispatch* → **Issue**. → Available goes from 100 to 90.
+- [ ] **2.8 Prove it** (`owner@`). Open the batch → **Traceability** shows supplier, delivery,
+  inspection and current location; **Signatures** shows Grace's release. **Audit trail** (newest
+  first) → the steps above appear at the top with each person's name. Type `release` in the
+  **Action** box → Grace's release of your batch is listed. Click a batch entry → "Show this
+  entity's full history" for that batch alone.
+  **Verify hash chain** → *Chain intact*.
+
+You have now used Purchase orders, Approvals rules, Receiving, Batches, Inventory and the Audit trail
+in the same order the real process uses them.
+
+---
+
+## Part 3. Progress tracker
+
+Statuses come from your earlier test run. **Retest** marks steps that changed after that run (a
+fixed bug, new wording or a rewritten step); only the listed steps need doing again.
+
+| Section | Status | Notes |
+|---|---|---|
+| Part 2 walkthrough | Not started | |
+| A.1 Sign in and out | Retest | A.1.4 (error now sits above the Sign in button), A.1.6 |
+| A.2 Deep link | Passed | |
+| A.3 Refused sign-ins | Passed | |
+| A.4 Register | Retest | A.4.1 (new link text), A.4.5 (duplicate email now refused) |
+| A.5 Reset password | Retest | all steps (the reset email failed before because of the duplicate account) |
+| B Layout | Passed | |
+| C Role menus | Passed | |
+| D Dashboard | Retest | redesigned: all steps |
+| E.1 Browse products | Retest | E.1.3 (Clear filters button) |
+| E.2 Create product | Retest | E.2.3 (readable message), E.2.5 (discard prompt) |
+| E.3 Edit and deactivate | Retest | E.3.3 (was a bug), E.3.4 (reactivate is new) |
+| E.4 Categories | Retest | E.4.2 (reactivate is new) |
+| F Warehouses | Retest | F.1, F.2, F.4–F.7 |
+| G.1 Browse suppliers | Retest | G.1.1 (count corrected in this guide) |
+| G.2 Create supplier | Passed | |
+| G.3 Qualification | Retest | G.3.3 (was a bug) |
+| G.4 Suspension | Not started | rewritten |
+| H.1 Browse POs | Passed | |
+| H.2 Create a draft | Retest | H.2.1 (explained) |
+| H.3 Submit and approve | Retest | H.3.2, H.3.3, H.3.6 (rewritten) |
+| H.4 Receive goods | Not started | |
+| I.1 Browse receipts | Passed | |
+| I.2–I.4 | Not started | rewritten |
+| J.1 Browse batches | Retest | J.1.3 (expiry filter) |
+| J.2 Batch detail | Retest | J.2.4 (Reason column), J.2.6 (was a bug) |
+| J.3, J.4 | Not started | |
+| K – Z | Not started | |
 
 ---
 
 ## A. Sign-in, registration and passwords
 
+**What this is for:** getting into the console, creating a new customer organization, and
+recovering a forgotten password.
+**Before you start:** be signed out.
+
 ### A.1 Sign in and out
-- [ ] A.1.1 Open http://localhost:3001 → you are sent to `/login`.
+- [ ] A.1.1 Open http://localhost:3001 → you are sent to the sign-in page.
 - [ ] A.1.2 Click **Sign in** with both fields empty → "Enter a valid email address" and "Password is required".
-- [ ] A.1.3 Type a password, click the **eye** icon in the password field → the password becomes readable; click again → hidden. The eye button has the tooltip "Show password" / "Hide password".
-- [ ] A.1.4 Sign in as `owner@meridian.example.com` with a wrong password → "Email or password is incorrect."
-- [ ] A.1.5 Sign in with the correct password → you land on the dashboard, greeted "Good morning/afternoon/evening, Olivia".
-- [ ] A.1.6 Account menu (top right, initials **OC**) shows the email and "Meridian Biologics (Demo)". Choose **Sign out** → back on `/login`.
-- [ ] A.1.7 Press the browser **Back** button after signing out → you are not shown the dashboard again (you end on `/login`).
-- [ ] A.1.8 While signed in, open http://localhost:3001/login → you are sent to `/dashboard` instead.
+- [ ] A.1.3 Type a password and click the **eye** icon → it becomes readable; click again → hidden.
+- [ ] A.1.4 Sign in as `owner@` with a wrong password → "Email or password is incorrect." shown in red **just above the Sign in button**.
+- [ ] A.1.5 Correct password → the dashboard, greeted "Good morning / afternoon / evening, Olivia".
+- [ ] A.1.6 The top bar shows **Meridian Biologics** only (no "(Demo)", no licence number). The account menu (initials **OC**) shows the email. **Sign out** → back on the sign-in page.
+- [ ] A.1.7 Press the browser **Back** button → you stay on the sign-in page, not the dashboard.
+- [ ] A.1.8 While signed in, open http://localhost:3001/login → you are sent to the dashboard.
 
 ### A.2 Deep link after sign-in
-- [ ] A.2.1 Sign out. Open http://localhost:3001/batches?quality_status=QUARANTINED → you are sent to `/login?next=...`.
-- [ ] A.2.2 Sign in → you land on the Batches page, not the dashboard.
+- [ ] A.2.1 Signed out, open http://localhost:3001/batches?quality_status=QUARANTINED → you are sent to sign in.
+- [ ] A.2.2 Sign in → you land on Batches with the Quarantined filter set, not on the dashboard.
 
 ### A.3 Refused sign-ins
-- [ ] A.3.1 `former.employee@meridian.example.com` → "This account is deactivated. Contact your administrator."
-- [ ] A.3.2 **Lockout** (Part 1.7). Use `warehouse2@meridian.example.com` (not the owner): wrong password 5 times → "Too many failed attempts. This account is temporarily locked." The correct password is also refused for 15 minutes.
-- [ ] A.3.3 **Rate limit.** More than 10 sign-in attempts within a minute from your machine → "Too many sign-in attempts from this network. Wait a minute and try again." (A.3.2 may already trigger this; wait a minute before continuing.)
+- [ ] A.3.1 `former.employee@` → "This account is deactivated. Contact your administrator."
+- [ ] A.3.2 **Lockout.** `warehouse2@` with a wrong password 5 times → "Too many failed attempts. This account is temporarily locked." The correct password is also refused for 15 minutes.
+- [ ] A.3.3 **Rate limit.** More than 10 sign-in attempts within a minute → "Too many sign-in attempts from this network. Wait a minute and try again." (A.3.2 may trigger this already; wait a minute before continuing.)
 
 ### A.4 Register a new organization
-- [ ] A.4.1 On `/login` click **Register your site**.
-- [ ] A.4.2 Submit the empty form → each field shows "Required" (or the length rule).
-- [ ] A.4.3 Mismatched passwords → "Passwords do not match". A password under 12 characters → "At least 12 characters". Both password fields have the eye toggle.
-- [ ] A.4.4 Register **Northwind Pharma Test** with your own test email (any address; mail goes to Mailpit) → you are signed in as its owner, on an empty dashboard.
-- [ ] A.4.5 Registering again with the same email → a clear error, no second account.
+- [ ] A.4.1 On the sign-in page, under "New to PharmaTrace?", click **Create an organization account**.
+- [ ] A.4.2 Submit the empty form → each field shows its own message, and fields in the same row stay aligned.
+- [ ] A.4.3 Mismatched passwords → "Passwords do not match". Under 12 characters → "At least 12 characters".
+- [ ] A.4.4 Register **Northwind Pharma Test** with a test email (any address; mail goes to Mailpit) → you are signed in as its owner on an empty dashboard.
+- [ ] A.4.5 Sign out and register again with the **same email** → refused under the email field: "An account with this email address already exists. Sign in or reset your password instead." No second account is created.
 
-Keep this organization: section **W** uses it for a full lifecycle from nothing.
+Keep this organization: section **W** uses it.
 
-### A.5 Forgot and reset password (Part 1.8 steps 4–6)
-- [ ] A.5.1 Sign out. **Forgot password?** → enter the email from A.4.4 → a confirmation that says an email is on its way.
-- [ ] A.5.2 Do the same with an email that does not exist → the **same** confirmation (no account enumeration).
-- [ ] A.5.3 Mailpit → "Reset your PharmaTrace password" → the link opens `http://localhost:3001/reset-password?token=...`.
+### A.5 Forgot and reset password
+**Before you start:** the email address from A.4.4 (or any account whose email you can see in Mailpit).
+- [ ] A.5.1 Signed out → **Forgot password?** → enter the email → a message that an email is on its way.
+- [ ] A.5.2 Do the same with an email that does not exist → the **same** message (the page never reveals which emails have accounts).
+- [ ] A.5.3 Mailpit → "Reset your PharmaTrace password" → the link opens the "Choose a new password" page.
 - [ ] A.5.4 Mismatched passwords → "Passwords do not match." Under 12 characters → "Use at least 12 characters."
-- [ ] A.5.5 Set a valid new password → you are sent to sign in with a message that the password was reset. Sign in with the new password.
-- [ ] A.5.6 Open the same email link again and try → "Reset failed" style error: the token is single use.
-- [ ] A.5.7 If a second browser was signed in as this user before the reset, its next action sends it to `/login` (all sessions were revoked).
+- [ ] A.5.5 A valid new password → you are sent to sign in with "Password updated. Sign in with your new password." Sign in with it.
+- [ ] A.5.6 Open the same email link again → it no longer works: each link can be used once.
+- [ ] A.5.7 If another browser was signed in as this user before the reset, its next click sends it to the sign-in page (every session ends when the password changes).
 
-Password change from Settings (Part 1.9) is in section **V**.
+Changing your password from Settings is in section **V**.
 
 ---
 
 ## B. Layout, navigation and look
 
-Signed in as **owner**.
+**What this is for:** finding your way around.
+**Before you start:** sign in as `owner@`.
 
-- [ ] B.1 The left sidebar shows groups: Overview, Operations, Procurement, Quality & compliance, Master data, Insights, Administration.
-- [ ] B.2 The current page is highlighted in the sidebar; it stays highlighted on detail pages (e.g. a batch page keeps **Batches** highlighted).
-- [ ] B.3 Every sidebar link opens its page without an error screen (click all 16).
-- [ ] B.4 Theme button (sun / moon / monitor icon, top bar) cycles light → dark → system. Every page stays readable in dark mode: check the dashboard charts, tables and dialogs.
-- [ ] B.5 Reload the page → the chosen theme is remembered.
-- [ ] B.6 Page titles: each page has a heading and a one-line description under it.
-- [ ] B.7 Tables: long lists page or scroll; numbers are right-aligned; status badges are coloured (green good, red blocked/danger, amber warning).
+- [ ] B.1 The sidebar groups: Overview, Operations, Procurement, Quality & compliance, Master data, Insights, Administration.
+- [ ] B.2 The current page is highlighted, including on detail pages (a batch page keeps **Batches** highlighted).
+- [ ] B.3 Every sidebar link opens its page without an error.
+- [ ] B.4 The theme button (sun / moon / monitor) cycles light → dark → system. Dashboard charts, tables and dialogs stay readable in dark mode.
+- [ ] B.5 Reload → the chosen theme is remembered.
+- [ ] B.6 Every page has a title and a one-line description in plain English.
+- [ ] B.7 Status badges use sentence case ("Pending approval", "Refrigerated (2–8 °C)") and colour: green good, amber needs attention, red blocked.
 
 ---
 
-## C. Role-based menus (one pass per role)
+## C. Role-based menus
 
-Sign in as each user and compare the sidebar. Menus are a convenience; the API blocks the rest anyway
-(section **X** proves that).
+**What this is for:** checking that each person only sees what their job needs. The server
+enforces the same rules (section **X** proves it); the menu just hides what you could not use.
+**Before you start:** nothing; sign in as each user in turn.
 
 | Role (login) | Must see | Must **not** see |
 |---|---|---|
-| OWNER, ADMIN | all 16 items | – |
-| MANAGER (`manager@`) | everything except **System health**, **API keys** | System health, API keys |
-| INVENTORY_MANAGER, QA_OFFICER, COMPLIANCE_OFFICER | everything except the three below | System health, Users & roles, API keys |
-| VIEWER (`auditor@`) | Dashboard, Inventory, Batches, Receiving, Transfers & counts, Purchase orders, Suppliers, Approvals, Cold chain, Compliance, Products, Warehouses, Reports | Audit trail, System health, Users & roles, API keys |
-| WAREHOUSE_STAFF (`warehouse@`) | Dashboard, Inventory, Batches, Receiving, Transfers & counts, Purchase orders, Approvals, Cold chain, Products, Warehouses | Suppliers, Compliance, Audit trail, Reports, System health, admin pages |
-| PROCUREMENT_OFFICER (`procurement@`) | Dashboard, Inventory, Receiving, Transfers & counts, Purchase orders, Suppliers, Approvals, Products, Warehouses, Reports | Batches, Cold chain, Compliance, Audit trail, System health, admin pages |
-| LAB_TECHNICIAN (`lab@`) | Dashboard, Inventory, Batches, Transfers & counts, Cold chain, Products | everything else |
+| Owner, Admin | all 16 items | – |
+| Manager | everything except System health and API keys | System health, API keys |
+| Inventory manager, QA officer, Compliance officer | everything except the three on the right | System health, Users & roles, API keys |
+| Viewer (`auditor@`) | Dashboard, Inventory, Batches, Receiving, Transfers & counts, Purchase orders, Suppliers, Approvals, Cold chain, Compliance, Products, Warehouses, Reports | Audit trail, System health, Users & roles, API keys |
+| Warehouse staff | Dashboard, Inventory, Batches, Receiving, Transfers & counts, Purchase orders, Approvals, Cold chain, Products, Warehouses | Suppliers, Compliance, Audit trail, Reports, System health, admin pages |
+| Procurement officer | Dashboard, Inventory, Receiving, Transfers & counts, Purchase orders, Suppliers, Approvals, Products, Warehouses, Reports | Batches, Cold chain, Compliance, Audit trail, System health, admin pages |
+| Lab technician | Dashboard, Inventory, Batches, Transfers & counts, Cold chain, Products | everything else |
 
-- [ ] C.1 OWNER
-- [ ] C.2 ADMIN
-- [ ] C.3 MANAGER
-- [ ] C.4 INVENTORY_MANAGER
-- [ ] C.5 QA_OFFICER
-- [ ] C.6 COMPLIANCE_OFFICER
-- [ ] C.7 VIEWER
-- [ ] C.8 WAREHOUSE_STAFF
-- [ ] C.9 PROCUREMENT_OFFICER
-- [ ] C.10 LAB_TECHNICIAN
-- [ ] C.11 For each role, the dashboard opens without an error screen (tiles the role cannot read may be empty).
-- [ ] C.12 Buttons follow permissions too. As **auditor** (VIEWER): no **New product**, **New PO**, **New supplier**, **Raise incident**, row-action menus offer only **Movement history**, and batch pages show no Release / Quarantine / Recall buttons.
+- [ ] C.1 Owner  - [ ] C.2 Admin  - [ ] C.3 Manager  - [ ] C.4 Inventory manager  - [ ] C.5 QA officer
+- [ ] C.6 Compliance officer  - [ ] C.7 Viewer  - [ ] C.8 Warehouse staff  - [ ] C.9 Procurement officer  - [ ] C.10 Lab technician
+- [ ] C.11 For each role the dashboard opens without an error (groups the role cannot read are simply not shown).
+- [ ] C.12 As `auditor@` (Viewer): no **New product**, **New purchase order**, **New supplier** or **Raise incident** buttons; the Inventory row menu only offers **Movement history**; batch pages show no Release, Quarantine or Recall buttons.
 
 ---
 
 ## D. Dashboard
 
-Signed in as **owner** (demo org).
+**What this is for:** what needs attention today, at a glance. Every tile links to the list behind it.
+**Before you start:** sign in as `owner@` in the demo organization.
 
-- [ ] D.1 Eight tiles: Units on hand, Expiring ≤ 30 days (at least 1: `INS24C07`), Quarantined batches (at least 2), Expired with stock (at least 1), Open incidents, Open excursions, Pending approvals (at least 3), Open purchase orders. Under them, a "qualified suppliers" count.
-- [ ] D.2 **Stock by time to expiry** chart has bars in more than one bucket; hovering a bar shows the value.
-- [ ] D.3 **Stock by warehouse** shows WH-BOS, WH-DUB and WH-RTP, with the quarantined part shown separately.
-- [ ] D.4 **Open temperature excursions** lists the critical Dublin excursion (about 14 °C, allowed 2…8 °C) with a "Critical" badge.
-- [ ] D.5 **Waiting for your decision** lists pending requests (purchase order, transfer, adjustment).
-- [ ] D.6 Do something elsewhere (e.g. approve a request in **M**), come back → the numbers have changed.
-- [ ] D.7 In your empty organization (A.4.4) the dashboard shows friendly empty states ("No warehouses yet", "Nothing to approve", "Cold chain is within range"), not errors.
+- [ ] D.1 Three groups of tiles: **Stock and batches** (Units on hand, Expiring within 30 days, Expired, still in stock, In quarantine), **Quality and cold chain** (Open incidents, Open excursions, Approvals waiting) and **Procurement** (Open purchase orders, Approved suppliers). Tiles in a row are the same height.
+- [ ] D.2 A problem count shows amber or red only when it is above 0; a 0 shows in grey.
+- [ ] D.3 Click each tile → the matching list opens already filtered (for example **In quarantine** → Batches filtered to Quarantined; **Open excursions** → Cold chain filtered to Open).
+- [ ] D.4 **Stock by time to expiry**: each bar shows its number above it, even small ones; hovering shows the full label, such as "8–30 days".
+- [ ] D.5 **Stock by warehouse**: WH-BOS, WH-DUB and WH-RTP, with a legend (On hand / Quarantined) and the quarantined part in red.
+- [ ] D.6 **Open temperature excursions** names the location (for example "WH-DUB / C-REF-02"), the temperature and the allowed range, with a severity badge. **View all** opens Cold chain.
+- [ ] D.7 **Waiting for your decision** lists requests you may decide. **View all** opens Approvals.
+- [ ] D.8 Do something elsewhere (for example approve a request in **M**), come back → the numbers change.
+- [ ] D.9 Narrow the window to phone width → tiles sit two per row and the chart labels do not overlap.
+- [ ] D.10 In your empty organization (A.4.4) the dashboard shows friendly messages ("No warehouses yet", "Every location is within range", "Nothing to approve"), not errors.
 
 ---
 
 ## E. Products and categories
 
-**Products** page, signed in as **owner**.
+**What this is for:** the list of medicines you stock, with their identifiers and storage needs.
+Other pages (orders, batches, inventory) pick products from here.
+**Before you start:** sign in as `owner@`. Open **Products**.
 
 ### E.1 Browse
-- [ ] E.1.1 11 demo products are listed with SKU, dosage form and storage condition.
-- [ ] E.1.2 Search "insulin" → only the insulin product. Search by SKU `SKU-ADA-40` → adalimumab.
-- [ ] E.1.3 Filter by Category "Vaccines" → the two vaccines. Filter Storage "Frozen" or "Ultra-low" → the matching products. Clear the filters → all again.
-- [ ] E.1.4 Cold-chain products show a cold-chain marker; ambient ones do not.
+- [ ] E.1.1 11 demo products with SKU, name, dosage form, category and storage condition (for example "2 to 8 °C").
+- [ ] E.1.2 Search "insulin" → the insulin product only. Search `SKU-ADA-40` → adalimumab. The **×** in the search box empties it.
+- [ ] E.1.3 Filter category *Vaccines* → the two vaccines; storage condition *Frozen* or *Ultra-low* → matching products. **Clear filters** appears as soon as a filter is set and resets them all.
+- [ ] E.1.4 The status filter reads *Active products / Inactive products / All products*.
 
 ### E.2 Create
-- [ ] E.2.1 **New product** → submit empty → validation errors on the required fields.
-- [ ] E.2.2 Create `SKU-TEST-001` "Test Vaccine 10 mcg", dosage form Vial, storage Refrigerated 2–8 °C, Min 2, Max 8, reorder level 50, category Vaccines → "Product created" and it appears in the list.
-- [ ] E.2.3 Try Min °C higher than Max °C → refused with a clear message.
-- [ ] E.2.4 Create a product with an SKU that already exists → refused, the form stays open with your data.
+- [ ] E.2.1 **New product** → submit empty → a message under each required field.
+- [ ] E.2.2 Create `SKU-TEST-<date>` "Test Vaccine 10 mcg", dosage form Vial, category Vaccines, storage Refrigerated, minimum 2 °C, maximum 8 °C, reorder level 50 → it appears in the list.
+- [ ] E.2.3 Minimum temperature higher than maximum → refused with a plain-English message saying which field is wrong.
+- [ ] E.2.4 An SKU that already exists → refused; the form stays open with your data.
+- [ ] E.2.5 Open **New product**, type in a field, then press **Esc** (or click outside, or the ×) → a "Discard your changes?" bar appears. **Keep editing** keeps your text; **Discard** closes the form.
 
-### E.3 Edit and deactivate
-- [ ] E.3.1 **Edit** the test product → SKU and dosage form cannot be changed (they are locked); change the name → "Product updated".
-- [ ] E.3.2 **Deactivate** the test product (no stock) → confirmation dialog: "Blocked while stock is on hand…" → "Product deactivated"; it shows as inactive / disappears from the active filter.
-- [ ] E.3.3 Try to deactivate a product that has stock (e.g. Panadol) → refused with a message explaining stock is on hand.
+### E.3 Edit, deactivate, reactivate
+- [ ] E.3.1 **Edit** your test product → SKU and dosage form are locked; change the name → saved.
+- [ ] E.3.2 **Deactivate** it (it has no stock) → it moves to *Inactive products*.
+- [ ] E.3.3 **Deactivate** *Panadol 500 mg Tablets* (has stock) → refused: "Panadol 500 mg Tablets still has N units in stock. Issue, transfer or write off the stock before deactivating it."
+- [ ] E.3.4 Filter *Inactive products* → **Reactivate** your test product → back under *Active products*.
 
 ### E.4 Categories tab
-- [ ] E.4.1 Six demo categories. **New category** "Dermatology" → "Category saved".
-- [ ] E.4.2 Edit its description → saved. Deactivate it → "Category deactivated".
-- [ ] E.4.3 As **warehouse@** (read-only on products): the tab shows the list but no New / Edit / Deactivate buttons.
+- [ ] E.4.1 Six demo categories. **New category** "Dermatology" → saved.
+- [ ] E.4.2 Edit its description → saved. **Deactivate** it → inactive. **Reactivate** it → active again. (A product cannot be reactivated while its category is inactive.)
+- [ ] E.4.3 As `warehouse@` (may read products, not change them): the lists show but no New / Edit / Deactivate buttons.
 
 ---
 
 ## F. Warehouses and storage locations
 
-**Warehouses** page, **owner**.
+**What this is for:** your sites and the storage locations inside them. Every location has a
+temperature zone, which tells the cold chain what range to expect.
+**Before you start:** sign in as `owner@`. Open **Warehouses**.
 
-- [ ] F.1 Three warehouse cards: WH-BOS (Boston), WH-RTP (Durham), WH-DUB (Dublin), each with address and site manager.
-- [ ] F.2 Open WH-BOS → its locations panel lists six locations with their temperature zones (ambient, refrigerated, frozen) and capacities.
-- [ ] F.3 **+ Location** → create `TEST-01`, zone T, shelf 01, bin 01, temperature zone Refrigerated, capacity 100 → "Location saved".
-- [ ] F.4 Create a location with a code that already exists in this warehouse → refused.
-- [ ] F.5 **Edit** `TEST-01` (change its name) → saved. **Deactivate** it → "Location deactivated".
-- [ ] F.6 **New warehouse** `WH-TST` "Test Site", country `US` → "Warehouse created". Country must be a 2-letter code: try "Germany" → refused.
-- [ ] F.7 Deactivate `WH-TST` → "Warehouse deactivated"; the status filter separates active and inactive warehouses.
-- [ ] F.8 Try to deactivate WH-BOS (holds stock) → refused: the warehouse is not empty.
+- [ ] F.1 Three site cards: WH-BOS (Boston), WH-DUB (Dublin), WH-RTP (Research Triangle). Each shows "Site manager: Marcus Lindqvist", the number of locations and "Temperature-controlled".
+- [ ] F.2 Click the WH-BOS card → its locations on the right, with zones in plain words: "Ambient (15–25 °C)", "Refrigerated (2–8 °C)", "Frozen (−20 °C)", and capacities. The address shows the full country name.
+- [ ] F.3 **Location** → create `TEST-<date>`, zone T, shelf 01, bin 01, temperature zone Refrigerated, capacity 100 → saved.
+- [ ] F.4 Create another location with the same code in the same warehouse → refused with a readable message (no codes or request numbers).
+- [ ] F.5 **Edit** your location (change its name) → saved. **Deactivate** it → *Inactive*. **Reactivate** it → active again.
+- [ ] F.6 **New warehouse** `WH-T<date>` "Test Site": the **Country** field is a list; choose *Germany* → saved; the card's address reads "Germany".
+- [ ] F.7 Select your new site → **Deactivate** → it disappears from *Active*. The status filter (*Active / Inactive / All*) shows it under *Inactive*, where **Reactivate** brings it back.
+- [ ] F.8 **Deactivate** WH-BOS (holds stock) → refused: "Warehouse still holds stock; transfer it out first."
 
 ---
 
 ## G. Suppliers and qualification
 
-**Suppliers** page.
+**What this is for:** the approved supplier list. Before you may buy from a supplier, QA must
+qualify (approve) them. Suspending a supplier stops new orders without deleting anything.
+**Before you start:** for G.1 sign in as `owner@`; other steps name the person to use.
 
-### G.1 Browse (owner)
-- [ ] G.1.1 Eight suppliers. Qualification badges: Approved (4), Pending (Pacific), Under review (Baltic), Rejected (Rapid); Coastal shows status **Suspended**.
-- [ ] G.1.2 Search "SUP-BLT" → Baltic only. Filter Qualification "Rejected" → Rapid only. Filter Status "Suspended" → Coastal only.
+### G.1 Browse
+- [ ] G.1.1 Eight suppliers. Qualification: **Approved** for five (Andes, CryoCell, Coastal, Helix, Northbridge), *Under review* (Baltic), *Pending* (Pacific), *Rejected* (Rapid). Status: Coastal is **Suspended**, the rest *Active*. So five are approved, but only four (approved **and** active) can receive new orders. Countries show full names (for example "Lithuania").
+- [ ] G.1.2 Search "SUP-BLT" → Baltic only. Qualification *Rejected* → Rapid only. Status *Suspended* → Coastal only. **Clear filters** resets.
 
-### G.2 Create (procurement@)
-- [ ] G.2.1 **New supplier** `SUP-TST` "Test Supplies Ltd", country `GB` → "Supplier SUP-TST created; pending qualification".
-- [ ] G.2.2 Duplicate supplier code → refused.
+### G.2 Create (`procurement@`)
+- [ ] G.2.1 **New supplier** `SUP-T<date>` "Test Supplies Ltd", country chosen from the list → "Supplier SUP-T… created; pending qualification".
+- [ ] G.2.2 The same supplier code again → refused.
 
-### G.3 Qualification workflow (qa@)
-- [ ] G.3.1 On `SUP-TST`: **Start review** (comment) → status Under review.
-- [ ] G.3.2 **Approve** with evidence comment → Approved.
-- [ ] G.3.3 On Pacific (pending): **Reject** → Rejected; then **Start review** again → Under review (rework is possible).
-- [ ] G.3.4 As **procurement@**: approve / reject buttons are not offered (needs `supplier.approve`).
+### G.3 Qualification (`qa@`)
+**Before you start:** a *Pending* supplier, such as the one from G.2.
+- [ ] G.3.1 Row menu → **Start review** (optional comment) → *Under review*.
+- [ ] G.3.2 **Approve** with an evidence comment → *Approved*; the message says purchase orders can now be raised.
+- [ ] G.3.3 On Pacific (pending): **Reject** → *Rejected*. **Start review** is offered again on the rejected supplier → *Under review* (a rejected supplier can be re-assessed).
+- [ ] G.3.4 As `procurement@`: Start review, Approve and Reject are not offered (procurement may not qualify suppliers).
 
-### G.4 Suspension (compliance@ or owner)
-- [ ] G.4.1 **Suspend** `SUP-TST` with a reason → status Suspended.
-- [ ] G.4.2 As procurement, try a **New PO** for `SUP-TST` → it is not offered / the PO is refused ("only approved, active suppliers").
-- [ ] G.4.3 **Reactivate** `SUP-TST` → Active again.
-- [ ] G.4.4 **Deactivate** a supplier with no orders → it is deactivated (history kept).
+### G.4 Suspension and deactivation
+**Before you start:** an approved, active supplier with no orders, such as the one from G.2–G.3.
+- [ ] G.4.1 As `qa@` or `compliance@`: **Suspend** it with a reason → *Suspended*; the message says no new purchase orders until reactivated.
+- [ ] G.4.2 As `procurement@`: **New purchase order** → open the supplier list → the suspended supplier **is not in the list**. That is how the suspension takes effect.
+- [ ] G.4.3 Back as `qa@`: **Reactivate** with a reason → *Active*; it appears in the purchase order supplier list again.
+- [ ] G.4.4 As `procurement@`: **Deactivate** the same supplier with a reason → it leaves the Active list (filter *Inactive* to see it). Deactivating keeps its history; nothing is deleted.
 
 ---
 
 ## H. Purchase orders
 
-**Purchase orders** page.
+**What this is for:** ordering from qualified suppliers. An order is drafted, submitted, approved by
+a second person, then received at the warehouse (see the status table in Part 1.4).
+**Before you start:** each sub-section names the people to use. Use a PO number nobody has used,
+for example `PO-T<date>-1`.
 
-### H.1 Browse (owner)
+### H.1 Browse (`owner@`)
 - [ ] H.1.1 Statuses visible: Draft, Pending approval, Approved, Partially received, Received, Rejected, Cancelled.
-- [ ] H.1.2 Filter by status and by supplier; clear filters.
-- [ ] H.1.3 Open `PO-24001` → lines, summary with totals, and its goods receipts.
+- [ ] H.1.2 Filter by status and by supplier; **Clear filters** resets.
+- [ ] H.1.3 Open `PO-24001` → title "Purchase order PO-24001", the supplier name underneath, lines with product name and SKU, a summary with totals and **Deliveries received**.
 
-### H.2 Create and edit a draft (procurement@)
-- [ ] H.2.1 **New PO** → the supplier list only offers **approved, active** suppliers (no Pacific, Rapid, Coastal, Baltic).
-- [ ] H.2.2 Supplier Helix, PO number `PO-TEST-01`, expected delivery next week, **Add line** ×2 (Spikevax 100 @ 19.50; Varicella 50 @ 41) → **Create draft** → "Draft PO-TEST-01 created".
-- [ ] H.2.3 Same PO number again → refused ("already exists").
-- [ ] H.2.4 On the draft: add a third line (product, qty, unit cost, **Add**), then remove it (bin icon). Removing the very last line is refused.
-- [ ] H.2.5 **Delete draft** on a second throwaway draft → "Draft deleted".
+### H.2 Create and edit a draft (`procurement@`)
+- [ ] H.2.1 **New purchase order** → the supplier list offers exactly **four** suppliers: Andes, CryoCell, Helix, Northbridge. The others are left out on purpose: Coastal is approved but suspended; Baltic, Pacific and Rapid are not approved (see G.1.1).
+- [ ] H.2.2 Supplier Helix, your new PO number, expected delivery next week, **Add line** twice (Spikevax 100 at 19.50; Varicella 50 at 41) → **Create draft**.
+- [ ] H.2.3 The same PO number again → refused ("already exists").
+- [ ] H.2.4 On the draft: add a third line, then remove it (bin icon). Removing the very last line is refused.
+- [ ] H.2.5 Create a second throwaway draft → **Delete draft** (bin icon at the top) → it is gone.
 
-### H.3 Submit and approve (two people)
-- [ ] H.3.1 procurement@: **Submit** `PO-TEST-01` → "Submitted for approval"; status Pending approval; lines can no longer be edited.
-- [ ] H.3.2 procurement@ (the creator): **Approve** is disabled with the hint "You created this PO: another person must approve it".
-- [ ] H.3.3 manager@: open it → **Approve** with comments → status Approved.
-- [ ] H.3.4 `PO-24011` (pending): manager@ **Reject** with comments → Rejected. (Or leave it for section **M**.)
-- [ ] H.3.5 Cancel `PO-24013` (approved, nothing received) with **Cancel PO** and a reason → Cancelled.
-- [ ] H.3.6 `PO-24002` (partially received): **Cancel PO** is refused because goods were received.
+### H.3 Submit and approve
+- [ ] H.3.1 `procurement@`: **Submit** your draft → *Pending approval*; lines can no longer be edited.
+- [ ] H.3.2 **The author cannot approve.** Procurement officers cannot approve at all, so test this with someone who can: as `owner@`, create and submit a small purchase order of your own, then open it → **Approve** and **Reject** are **greyed out**; hovering Approve shows "You created this PO: another person must approve it".
+- [ ] H.3.3 As `manager@`: open the order from H.3.1 → **Approve** with a comment → *Approved*. **Receive goods** now appears for warehouse staff.
+- [ ] H.3.4 As `manager@`: open the owner's order from H.3.2 → **Reject** with a comment → *Rejected*; no buttons remain.
+- [ ] H.3.5 **Cancel before delivery.** As `procurement@`: on an approved order with nothing received (create, submit and have it approved if needed) → **Cancel PO** with a reason → *Cancelled*.
+- [ ] H.3.6 **No cancelling once goods arrived.** Open `PO-24002` (*Partially received*) → there is **no Cancel PO button**, only **Receive goods**. That is correct: part of the order is already in stock.
 
-### H.4 Receive goods (warehouse@)
-- [ ] H.4.1 On `PO-TEST-01` click **Receive goods** → pick warehouse WH-RTP, receipt number `GRN-TEST-01`, for Spikevax pick location `U-ULT-02` and quantity 100 → **Log receipt** → "Receipt GRN-TEST-01 logged; awaiting QA inspection".
-- [ ] H.4.2 Try receiving more than was ordered (e.g. 200 Varicella) → refused: "Delivery exceeds the ordered quantity".
-- [ ] H.4.3 The PO's **Goods receipts** card lists `GRN-TEST-01` (Pending).
+### H.4 Receive goods (`warehouse@`)
+**Before you start:** an **Approved** purchase order, such as the one from H.3.3. **Receive goods**
+only appears on approved or partially received orders, and only for people who log deliveries
+(warehouse staff, owner, admin). On a *Pending approval* order you will see Approve / Reject instead.
+- [ ] H.4.1 Open the approved order → **Receive goods** → warehouse *WH-RTP*, receipt number `GRN-T<date>-1`, location *U-ULT-02* for Spikevax, quantity 100 (leave Varicella at 0) → **Log receipt** → the delivery is logged and waits for QA inspection; the order becomes *Partially received*.
+- [ ] H.4.2 **Receive goods** again with Varicella 200 (only 50 were ordered) → refused: the delivery exceeds the ordered quantity.
+- [ ] H.4.3 **Deliveries received** on the order lists your receipt with status *Pending*.
 
 ---
 
 ## I. Receiving and QA inspection
 
-**Receiving** page.
+**What this is for:** every delivery is checked by QA before it can become usable stock. QA inspects
+(packaging, paperwork, temperature log), then accepts the goods into stock as a new batch, or rejects them.
+**Before you start:** see each sub-section.
 
-### I.1 Browse (owner)
-- [ ] I.1.1 Receipts in every state: Pending, Inspected, Accepted, Partially accepted, Rejected. Filter by status and warehouse.
-- [ ] I.1.2 Open the **Partially accepted** receipt (amoxicillin) → line shows 5,200 received, 5,000 accepted, 200 rejected; inspection result Conditional with notes.
-- [ ] I.1.3 Open a **Rejected** receipt → the failed inspection or the rejection reason is shown.
+### I.1 Browse (`owner@`)
+- [ ] I.1.1 Deliveries in every status: Pending, Inspected, Accepted, Partially accepted, Rejected. Filter by status and warehouse.
+- [ ] I.1.2 Open the *Partially accepted* amoxicillin delivery → 5,200 received, 5,000 accepted; inspection *Conditional* with notes.
+- [ ] I.1.3 Open a *Rejected* delivery → the failed inspection or the rejection reason is shown.
 
-### I.2 Separation of duties
-- [ ] I.2.1 As **warehouse@** (who received `GRN-TEST-01`): no Inspect / Accept buttons (no `inspection.perform`).
-- [ ] I.2.2 As **owner**, receive another small delivery on any approved PO, then try to **Inspect** it as the same owner → refused: the person who received the goods cannot inspect them.
+### I.2 Who may inspect
+- [ ] I.2.1 **Role:** as `warehouse@`, open any *Pending* delivery → no **Inspect**, **Accept** or **Reject** buttons. Warehouse staff log deliveries but may not judge their quality.
+- [ ] I.2.2 **Second person:** the owner may both log and inspect deliveries, but not the same one. As `owner@`, log a small delivery on any approved order (H.4.1), then open it and **Inspect** → refused: the person who logged the goods cannot inspect them. (The Inspect dialog also says so.)
 
-### I.3 Inspect and accept (qa@)
-- [ ] I.3.1 Open `GRN-TEST-01` → **Inspect** → result Passed, observations → **Record result** → "Inspection recorded"; status Inspected.
-- [ ] I.3.2 **Accept** → batch number `MRV-TEST-01`, lot `LOT-T1`, manufacturing date 3 months ago, **expiry date in the past** → refused (expired material cannot be accepted).
-- [ ] I.3.3 Fix the expiry (next year), set accepted quantity 95 of 100 → **Accept** → "Partially accepted; rejected units recorded".
-- [ ] I.3.4 The new batch `MRV-TEST-01` appears under **Batches** as Pending / Unreleased.
+### I.3 Inspect and accept (`qa@`)
+**Before you start:** a *Pending* delivery logged by someone else, such as the one from H.4.1 or
+Part 2 step 2.3.
+- [ ] I.3.1 Open it → **Inspect** → *Passed*, an observation → **Record result** → *Inspected*.
+- [ ] I.3.2 **Accept** → batch number `MRV-T<date>`, lot `LOT-T<date>`, manufacturing date 3 months ago, **expiry date in the past** → refused: expired material cannot be accepted.
+- [ ] I.3.3 Correct the expiry to next year; accept 95 of the 100 → *Partially accepted*; the 5 rejected units are recorded.
+- [ ] I.3.4 **Batches** → the new batch shows *Pending* / *Unreleased*. It exists, but cannot be used until released (J.3).
 
-### I.4 Fail and reject
-- [ ] I.4.1 Inspect the demo **Pending** receipt (amoxicillin, Dublin) with result **Failed** → "Inspection failed: receipt rejected"; no stock is created.
-- [ ] I.4.2 On the demo **Inspected** receipt (adalimumab 100, conditional), choose **Reject** with a reason → "Receipt rejected".
+### I.4 Fail or reject a delivery (`qa@`)
+**What these mean:** a **Failed** inspection rejects the whole delivery (for example broken cold
+chain or wrong product); **Reject** throws out a delivery at any point before acceptance, with a reason.
+- [ ] I.4.1 Open the demo *Pending* amoxicillin delivery (Dublin) → **Inspect** → *Failed (reject receipt)* with an observation → the delivery becomes *Rejected*; no batch or stock is created.
+- [ ] I.4.2 Open the demo *Inspected* adalimumab delivery (100 units, conditional) → **Reject** with a reason → *Rejected*.
 
 ---
 
 ## J. Batches, release and electronic signatures
 
-**Batches** page.
+**What this is for:** a batch is one manufacturing lot of a product. This page shows its expiry,
+quality status and release decision, where it is, what happened to it, and the temperatures it saw.
+Only a released batch can be issued.
+**Before you start:** see each sub-section.
 
-### J.1 Browse (owner)
-- [ ] J.1.1 Filter Quality status: Approved, Pending, Quarantined, Recalled, Rejected, Expired: each shows the demo batches from 0.6.
-- [ ] J.1.2 Filter Release status Released / Unreleased. Search `INS24C` → the three insulin batches.
-- [ ] J.1.3 Expiry window filter (e.g. ≤ 30 days) → `INS24C07`.
+### J.1 Browse (`owner@`)
+- [ ] J.1.1 Quality status filter: Approved, Pending, Quarantined, Recalled, Rejected, Expired, each showing the matching demo batches. Each row shows the batch number with its lot number underneath, and the product name with its SKU.
+- [ ] J.1.2 Release status *Released* / *Unreleased*. Search `INS24C` → the three insulin batches.
+- [ ] J.1.3 Expiry filter *Expires within 30 days* → only batches whose expiry date is within 30 days of today (in a fresh demo, `INS24C07`). Nothing from 2027 or later.
 
 ### J.2 Batch detail (open `MRV24E15`)
-- [ ] J.2.1 **Status** card: quality, release, manufactured and expiry dates; **Quantities** card: received / available / held.
-- [ ] J.2.2 **Certificate of Analysis** card shows it is stored with a WORM lock; **Open certificate (PDF)** opens the PDF in a new tab.
-- [ ] J.2.3 **Traceability** tab: origin (supplier, PO, inspection) and **Where it is now** (location and quantity).
-- [ ] J.2.4 **Signatures** tab: the FINAL_RELEASE signature with signer, meaning, time and notes.
-- [ ] J.2.5 **Temperature** tab: readings from the location(s) that held the batch; "No excursions" for this batch.
-- [ ] J.2.6 Open `ADA24D05` → Temperature tab lists the Dublin excursion that quarantined it, and the reason mentions automatic cold-chain quarantine.
-- [ ] J.2.7 Open `INS24C19` → Signatures tab shows release, quarantine hold, hold lifted, release again, in order.
+- [ ] J.2.1 **Status** card: quality, release, manufactured, and expiry with "(in N days)". **Quantities** card: received, available, held in quarantine, then "Stock movements to date" (Received, Issued, …).
+- [ ] J.2.2 **Certificate of Analysis**: *Issued*, "Locked against changes until …" (stored so it cannot be altered), its file fingerprint; **Open certificate (PDF)** opens the PDF.
+- [ ] J.2.3 **Traceability**: origin (supplier name, delivery and purchase order, QA inspection) and **Where it is now**.
+- [ ] J.2.4 **Signatures**: columns Signed, Meaning, Signer, Reason, Record hash. The release shows Grace Okafor and the release notes as the reason. Older demo rows may show "Not recorded".
+- [ ] J.2.5 **Temperature**: the readings from the location holding this batch, proving it stayed in range; "No excursions" for this batch.
+- [ ] J.2.6 Open `ADA24D05` → **Temperature** shows a chart of readings and the Dublin excursion that quarantined it; the status note mentions automatic cold-chain quarantine.
+- [ ] J.2.7 Open `INS24C19` → **Signatures** lists release, quarantine, hold lifted, release again, in order.
 
-### J.3 Release with an e-signature
-- [ ] J.3.1 As **qa@** open `MRV-TEST-01` (QA inspected it) → **Release** → sign with the correct password → refused: the inspector cannot release (separation of duties).
-- [ ] J.3.2 As **admin@** → **Release** → the dialog shows meaning "Final release", needs release notes and your password (eye toggle available).
+### J.3 Release with an electronic signature
+**Before you start:** a *Pending* batch that `qa@` accepted, such as the one from I.3 or Part 2
+step 2.5 (or the demo batch `CART24G01`).
+- [ ] J.3.1 As `qa@` (who inspected it) → **Release** → sign with the correct password → refused: the inspector may not release the same batch.
+- [ ] J.3.2 As `admin@` → **Release** → the "Final batch release" dialog lets you pick the signature meaning (*Final release*) and asks for release notes and your password.
 - [ ] J.3.3 Wrong password → "Password incorrect. The failed attempt has been recorded in the audit trail."
-- [ ] J.3.4 Correct password → "Final batch release: signed and recorded"; status Approved / Released; the CoA card fills in shortly after (generated in the background; refresh after a few seconds).
-- [ ] J.3.5 Release `CART24G01` (pending demo batch) as **admin@** the same way.
+- [ ] J.3.4 Correct password → *Approved* / *Released*. The certificate card shows "Being generated…" and then *Issued* after a few seconds (refresh).
 
-### J.4 Quarantine, lift, recall, reject (qa@ / compliance@)
-- [ ] J.4.1 **Quarantine** `MRV-TEST-01` with a reason (at least 5 characters; shorter → "Give a reason of at least 5 characters.") → status Quarantined; its stock moves to "held".
-- [ ] J.4.2 Try to issue it from Inventory → not possible (not issuable).
-- [ ] J.4.3 **Lift hold** → status back to **Pending**; the dialog said it must be released again. Release it again as admin@.
-- [ ] J.4.4 **Recall** `MRV-TEST-01` (compliance@) → warning that it is permanent → status Recalled; no more actions offered.
-- [ ] J.4.5 **Reject** the still-quarantined `CEF24H09` → Rejected, permanent.
-- [ ] J.4.6 Every action in J.3–J.4 appears in that batch's **Signatures** tab.
+### J.4 Quarantine, lift, recall, reject
+**Before you start:** a released batch of your own (from J.3), so the demo batches stay intact.
+- [ ] J.4.1 As `qa@`: **Quarantine** with a reason (at least 5 characters; shorter → "Give a reason of at least 5 characters.") → *Quarantined*; its stock moves to "held in quarantine".
+- [ ] J.4.2 **Inventory** → its row menu offers no **Issue stock** (quarantined stock cannot be used).
+- [ ] J.4.3 **Lift hold** → back to *Pending*; the dialog explains it must be released again. Release it again as `admin@`.
+- [ ] J.4.4 As `compliance@`: **Recall** → a warning that this is permanent → *Recalled*; no further actions are offered.
+- [ ] J.4.5 **Reject** the demo quarantined batch `CEF24H09` → *Rejected* (permanent).
+- [ ] J.4.6 Each action above appears in that batch's **Signatures** tab with the person and reason.
 
 ---
 
 ## K. Inventory, FEFO and stock movements
 
-**Inventory** page.
+**What this is for:** how much of each batch is in each location, and every way stock leaves or
+changes: issuing, transfers, counts and write-offs. **FEFO** (first expired, first out) means you
+always use the batch that expires soonest.
+**Before you start:** sign in as the person named in each step. Open **Inventory**.
 
-### K.1 Browse (owner)
-- [ ] K.1.1 Tiles: On hand, Available, Quarantined units, Low-stock products.
-- [ ] K.1.2 Filters: Warehouse, Product, Batch status, Low stock. Combine Warehouse WH-DUB + Batch status Quarantined → the auto-quarantined `ADA24D05`.
-- [ ] K.1.3 A filter combination with nothing in it → "No stock matches these filters".
+### K.1 Browse (`owner@`)
+- [ ] K.1.1 Tiles: **Units on hand**, **Available to use** (QC approved, in date, not reserved, so lower than on hand), **Units in quarantine**, **Products at or below reorder level**. The last two link to filtered lists.
+- [ ] K.1.2 Filters: warehouse, product, batch status, stock level. *WH-DUB* + *Quarantined* → the automatically quarantined `ADA24D05`. **Clear filters** resets.
+- [ ] K.1.3 A combination with nothing in it → "No stock matches these filters".
 
 ### K.2 FEFO allocation
-- [ ] K.2.1 **FEFO allocation** → product Insulin Glargine, quantity 500 → the plan picks the **earliest-expiring released** batch first (`INS24C07`), then the next; quarantined or expired batches are never suggested.
-- [ ] K.2.2 Ask for more than exists → "Shortfall" with the missing amount. A coverable amount → "Fully covered".
-- [ ] K.2.3 A product with no issuable stock (ceftriaxone) → "No issuable stock".
+- [ ] K.2.1 **FEFO allocation** → Insulin Glargine, 500 → the plan takes the **earliest-expiring released** batch first, then the next. Quarantined and expired batches are never suggested.
+- [ ] K.2.2 More than exists → "Shortfall" with the missing amount. A coverable amount → "Fully covered".
+- [ ] K.2.3 A product with no usable stock (ceftriaxone) → "No issuable stock".
 
-### K.3 Issue, history, return (warehouse@)
-- [ ] K.3.1 Row menu (…) on `PCM24B11` → **Issue stock** → quantity 100, purpose Dispatch, reason → **Issue** → "Issued 100 units"; Available drops by 100.
-- [ ] K.3.2 Issue more than available → refused with a clear message.
-- [ ] K.3.3 Row menu on the **expired** `IBU24L08` or **recalled** `OND24J05` → issuing is not offered or is refused.
-- [ ] K.3.4 **Movement history** on `PCM24B11` → receipt, issues, write-off and adjustment, each with user and time.
-- [ ] K.3.5 As **lab@**: issue 2 units of `MRV24E15` with purpose QC sample → works (lab technicians may issue).
+### K.3 Issue, history, return (`warehouse@`)
+- [ ] K.3.1 Row menu (**…**) on `PCM24B11` → **Issue stock** → 100 units, purpose *Dispatch*, a reason → **Issue** → Available drops by 100.
+- [ ] K.3.2 Issue more than is available → refused with a clear message.
+- [ ] K.3.3 Row menu on the expired `IBU24L08` or recalled `OND24J05` → issuing is not offered.
+- [ ] K.3.4 **Movement history** on `PCM24B11` → receipt, issues, write-off and adjustments, each with person and time.
+- [ ] K.3.5 As `lab@`: issue 2 units of `MRV24E15` with purpose *QC sample* → works (lab technicians may take samples).
 
-### K.4 Write-off (inventory@)
-- [ ] K.4.1 **Write off…** on `PCM24B11` → quantity 10, category Damage, reason, password → **Sign write-off** → "Write-off signed and recorded".
+### K.4 Write-off (`inventory@`)
+- [ ] K.4.1 **Write off…** on `PCM24B11` → 10 units, category Damage, a reason, your password → **Sign write-off** → recorded.
 - [ ] K.4.2 Wrong password → refused; nothing is written off.
-- [ ] K.4.3 As **warehouse@** the Write off item is not in the menu.
+- [ ] K.4.3 As `warehouse@` the **Write off…** item is not in the menu (needs the inventory manager).
 
 ---
 
-## L. Transfers and cycle counts
+## L. Transfers and stock counts
 
-### L.1 Cycle counts (warehouse@ on Inventory, decided on **Transfers & counts → Count adjustments**)
-- [ ] L.1.1 **Record count** on `PCM24B11` with a counted quantity **5 below** the system → "Count applied" (small difference, applied at once).
-- [ ] L.1.2 **Record count** with a difference of **10 units or more** → "Variance above threshold: sent for second-person approval".
-- [ ] L.1.3 **Count adjustments** tab: your new request is Pending; as warehouse@ the approve / reject buttons are disabled for your own request.
-- [ ] L.1.4 As **inventory@**: **Approve** it with a comment → "Approve adjustment: done"; stock changes. Reject another one → Rejected, stock unchanged.
-- [ ] L.1.5 Demo adjustments show Completed, Pending (mRNA, −30) and Rejected.
+**What this is for:** moving stock between locations, and correcting the system when a physical
+count differs. Both need a second person's approval (large count differences only).
+**Before you start:** see each sub-section. Open **Transfers & counts**.
+
+### L.1 Stock counts (`warehouse@` records, `inventory@` decides)
+- [ ] L.1.1 **Inventory** → row menu on `PCM24B11` → **Record count** with a count **5 below** the system → applied at once (small differences need no approval).
+- [ ] L.1.2 **Record count** with a difference of **10 units or more** → sent for second-person approval.
+- [ ] L.1.3 **Transfers & counts → Count adjustments**: your request is *Pending*; as `warehouse@` the approve / reject buttons are greyed out for your own request.
+- [ ] L.1.4 As `inventory@`: **Approve** it with a comment → stock changes. Reject another one → *Rejected*, stock unchanged.
+- [ ] L.1.5 Demo adjustments show *Completed*, *Pending* and *Rejected*.
 
 ### L.2 Transfers
-- [ ] L.2.1 As **warehouse@**, Inventory row menu on `VAR24F03` → **Transfer…** → destination Boston F-FRZ-02, quantity 10 → **Request transfer** → "Transfer requested: awaiting approval".
-- [ ] L.2.2 Try transferring a quarantined batch (e.g. `ADA24D05`) → refused.
-- [ ] L.2.3 **Transfers** tab: your request is Pending; **Approve** is disabled for you ("Another person must approve your request").
-- [ ] L.2.4 As **manager@**: Approve → Approved. As **warehouse@**: **Start** → In transit; **Complete** → "Transfer completed: stock moved"; Inventory shows the stock at the new location.
-- [ ] L.2.5 Demo transfers: the Approved paracetamol transfer can be **Started**; the In-transit insulin transfer can be **Completed**; the Pending mRNA transfer can be **cancelled** (X) with a reason.
-- [ ] L.2.6 Status filter separates Pending / Approved / In transit / Completed / Cancelled.
+- [ ] L.2.1 As `warehouse@`: **Inventory** → row menu on `VAR24F03` → **Transfer…** → destination Boston F-FRZ-02, quantity 10 → **Request transfer** → waiting for approval.
+- [ ] L.2.2 Try to transfer a quarantined batch (`ADA24D05`) → refused.
+- [ ] L.2.3 **Transfers** tab: each row shows the product name, SKU and **Batch** number, the from and to locations on two lines, and the requester. Your request is *Pending*; **Approve** is greyed out for you.
+- [ ] L.2.4 As `manager@`: **Approve** → *Approved*. As `warehouse@`: **Start** → *In transit*; **Complete** → stock moved; Inventory shows it at the new location.
+- [ ] L.2.5 Demo transfers: the approved paracetamol transfer can be **Started**; the in-transit insulin transfer can be **Completed**; the pending mRNA transfer can be cancelled (**×**) with a reason.
+- [ ] L.2.6 The status filter separates Pending, Approved, In transit, Completed, Cancelled.
 
 ---
 
-## M. Approvals inbox
+## M. Approvals
 
-**Approvals** page.
+**What this is for:** one list of everything waiting for a second person: purchase orders,
+transfers and count corrections. Deciding here is the same as deciding on the record's own page.
+**Before you start:** sign in as `manager@`. Open **Approvals**.
 
-- [ ] M.1 As **manager@**: **Assigned to me** lists requests you can decide; **All requests** shows history (approved, rejected) of type Purchase order, Stock transfer, Inventory adjustment.
-- [ ] M.2 Filter by status and by type.
-- [ ] M.3 Open `PO-24011` (if still pending) with **Review** → the **Discussion** shows the demo comment thread (manager asks about split delivery, procurement answers).
-- [ ] M.4 Post a comment → it appears in the thread with your name and time.
-- [ ] M.5 Try to approve without decision comments → not allowed ("Required").
-- [ ] M.6 Approve with comments → "Request approved"; the PO page now shows Approved.
-- [ ] M.7 As **procurement@** (who requested it), open one of their own pending requests → cannot approve or reject it.
-- [ ] M.8 Deciding from here and deciding on the entity's own page give the same result (try one adjustment each way).
-- [ ] M.9 When nothing is left: "Nothing waiting on you".
+- [ ] M.1 **Assigned to me** lists requests you may decide. **All requests** also shows decided ones.
+- [ ] M.2 The **Reference** column names the record in words: a PO number ("PO-24011"), or "Batch MRV24E15, 200 units" for a transfer, or "Batch …, −30 units" for a count correction. No IDs.
+- [ ] M.3 On **All requests**, filter by status and type; **Clear filters** returns to the default (Pending).
+- [ ] M.4 **Review** `PO-24011` → the **Discussion** shows the demo thread (manager asks about split delivery, procurement answers).
+- [ ] M.5 Post a comment → it appears with your name and time.
+- [ ] M.6 Try to approve without a decision comment → not allowed.
+- [ ] M.7 Approve with a comment → done; the purchase order page now shows *Approved*.
+- [ ] M.8 As `procurement@`, open one of your own pending requests → you cannot approve or reject it.
+- [ ] M.9 Decide one count correction here and another on its own page → same result.
+- [ ] M.10 When nothing is left: "Nothing waiting on you".
 
 ---
 
-## N. Cold chain: excursions, readings, sensors
+## N. Cold chain
 
-**Cold chain** page.
+**What this is for:** sensors report the temperature of every storage location. A reading outside
+the zone's range opens an **excursion**; a critical one automatically quarantines the batches stored
+there until someone investigates.
+**Before you start:** sign in as the person named in each sub-section. Open **Cold chain**.
 
-### N.1 Excursions tab (compliance@)
-- [ ] N.1.1 Four demo excursions: Open (critical, Dublin C-REF-02), Investigating (Boston F-FRZ-02), Resolved (RTP C-REF-04), Closed (RTP C-REF-03). Filter by status and severity.
-- [ ] N.1.2 Open the critical one → a chart of the readings around the event, allowed range, peak temperature, duration.
-- [ ] N.1.3 **Start investigation** with notes (5+ characters; shorter keeps the button disabled) → status Investigating.
-- [ ] N.1.4 **Resolve** with root cause and product impact **Quarantine maintained** → Resolved; `ADA24D05` stays quarantined.
-- [ ] N.1.5 As compliance@ (who resolved it), **Close excursion** → refused (separation of duties). As **qa@** → Closed.
-- [ ] N.1.6 Resolving another excursion with impact **No impact** lifts the automatic hold on its batches (hint: "NO_IMPACT lifts the automatic hold").
+### N.1 Excursions (`compliance@`)
+- [ ] N.1.1 Four demo excursions: *Open* critical (WH-DUB / C-REF-02, still ongoing), *Investigating* (WH-BOS / F-FRZ-02), *Resolved* (WH-RTP / C-REF-04), *Closed* (WH-RTP / C-REF-03). Filter by status and severity.
+- [ ] N.1.2 Open the critical one → a chart of the readings, the allowed range, the peak and how long it lasted.
+- [ ] N.1.3 **Start investigation** with notes (at least 5 characters) → *Investigating*.
+- [ ] N.1.4 **Resolve** with a root cause and product impact *Keep in quarantine* → *Resolved*; `ADA24D05` stays quarantined.
+- [ ] N.1.5 As `compliance@` (who resolved it) **Close** → refused: someone else must close it. As `qa@` → *Closed*.
+- [ ] N.1.6 Resolving another excursion with impact *No impact (stability data OK)* lifts the automatic hold on its batches.
 
-### N.2 Readings tab (warehouse@)
+### N.2 Readings (`warehouse@`)
 - [ ] N.2.1 24 hours of readings per location; filter by location.
-- [ ] N.2.2 **Manual reading** at Boston C-REF-01: 5 °C → "Reading recorded". Then 72 °F at an ambient location → recorded (converted to °C).
-- [ ] N.2.3 Manual reading of **12 °C** at an **empty** refrigerated location (e.g. RTP C-REF-03) → "Out-of-range reading: excursion opened"; it appears in the Excursions tab.
+- [ ] N.2.2 **Manual reading** at WH-BOS / C-REF-01: 5 °C → recorded. Then 72 °F at an ambient location → recorded and converted to °C.
+- [ ] N.2.3 A manual reading of **12 °C** at an **empty** refrigerated location (for example WH-RTP / C-REF-03) → an excursion opens and appears on the Excursions tab.
 
-### N.3 Sensors tab (warehouse@)
-- [ ] N.3.1 11 sensors with last reading and last-seen time.
-- [ ] N.3.2 **Register sensor** at Boston A-AMB-02, identifier `TL-TEST-01` → a dialog shows the **device API key once** with a ready-made curl command; **Copy key** → "Copied". Click "I've stored the key".
-- [ ] N.3.3 **(terminal)** Run the shown curl command (temperature 21) → the sensor's last reading becomes 21 °C and the reading appears in the Readings tab.
-- [ ] N.3.4 **Rotate key** → a new key is shown; the old key now fails in curl (401).
-- [ ] N.3.5 **Edit** the sensor's display name → "Device updated". **Retire** it → "Sensor retired".
+### N.3 Sensors (`warehouse@`)
+- [ ] N.3.1 11 sensors with location, range, last reading and last seen.
+- [ ] N.3.2 **Register sensor** at WH-BOS / A-AMB-02, identifier `TL-T<date>` → its **device key is shown once**, with a ready-made curl command; **Copy key** → copied. Confirm you stored it.
+- [ ] N.3.3 **(terminal)** Run the curl command (temperature 21) → the sensor's last reading becomes 21 °C and appears on the Readings tab.
+- [ ] N.3.4 **Rotate key** → a new key is shown; the old one now fails in curl (401).
+- [ ] N.3.5 **Edit** the display name → saved. **Retire** → the sensor is retired.
 
 ---
 
 ## O. Compliance incidents and rules
 
-**Compliance** page.
+**What this is for:** recording quality problems and following them through to a corrective action
+(CAPA) and independent closure; plus the rules that raise incidents automatically.
+**Before you start:** sign in as `compliance@`. Open **Compliance**.
 
-### O.1 Incidents (compliance@)
-- [ ] O.1.1 Statuses: Open (including automatic ones raised by excursions), Assigned, Resolved, Closed. Filter by status, severity, type.
-- [ ] O.1.2 Open the automatic excursion incident → its description names the location, temperature and the quarantined batch.
-- [ ] O.1.3 **Raise incident** → type Inventory mismatch, severity Medium, related record type Batch, related record ID = a batch ID (copy from a batch page URL), description → "Incident raised".
-- [ ] O.1.4 **Assign** it to Hannah Fischer (QA) with a note → Assigned.
-- [ ] O.1.5 **Resolve** with root cause and CAPA (10+ characters) → Resolved.
-- [ ] O.1.6 **Close incident** as compliance@ (the resolver) → refused: "The person who resolved an incident cannot also verify and close it." As **qa@** → Closed.
-- [ ] O.1.7 The demo Resolved incident (Unapproved supplier) can be closed by qa@ the same way.
+### O.1 Incidents
+- [ ] O.1.1 Statuses Open (including automatic ones raised by excursions), Assigned, Resolved, Closed. Filter by status, severity and type.
+- [ ] O.1.2 Open the automatic excursion incident → it names the location, the temperature and the quarantined batch.
+- [ ] O.1.3 **Raise incident** → type Inventory mismatch, severity Medium, related record Batch, the batch ID (copy it from a batch page address), a description → raised.
+- [ ] O.1.4 **Assign** to Hannah Fischer with a note → *Assigned*.
+- [ ] O.1.5 **Resolve** with a root cause and CAPA (at least 10 characters) → *Resolved*.
+- [ ] O.1.6 **Close** as `compliance@` (who resolved it) → refused: "The person who resolved an incident cannot also verify and close it." As `qa@` → *Closed*.
+- [ ] O.1.7 The demo *Resolved* incident (Unapproved supplier) can be closed by `qa@` the same way.
 
 ### O.2 Rules
-- [ ] O.2.1 Six rules, one disabled (Block transfers of quarantined stock).
-- [ ] O.2.2 **New rule** with invalid JSON configuration → "Invalid JSON"; with `[1,2]` → "Configuration must be a JSON object".
-- [ ] O.2.3 Valid rule → "Rule created". **Edit** → "Rule updated". Disable / enable → "<name> disabled/enabled". **Delete** → "Rule deleted".
-- [ ] O.2.4 As **qa@** (no `compliance.rules.manage`): rules are listed but cannot be changed.
+- [ ] O.2.1 Six rules, each with a plain description, readable settings (for example "Warn before expiry (days): 90, 60, 30"), a severity and a state **On** / **Off**. "Block transfers of quarantined stock" is Off.
+- [ ] O.2.2 **New rule** with invalid JSON in the configuration → "Invalid JSON"; with `[1,2]` → "Configuration must be a JSON object".
+- [ ] O.2.3 A valid rule → created. **Edit** → updated. **Disable** / **Enable** → "<name> turned off / on". **Delete** → gone.
+- [ ] O.2.4 As `qa@`: rules are listed but cannot be changed.
 
 ---
 
-## P. Audit trail and integrity
+## P. Audit trail
 
-**Audit trail** page, **owner**.
+**What this is for:** a tamper-evident record of every change: who, what, when, old and new values.
+Each entry is chained to the one before it, so any later alteration is detectable.
+**Before you start:** sign in as `owner@`. Open **Audit trail**.
 
-- [ ] P.1 Newest entries first: user, action, entity, time. Your own actions from this guide are there.
-- [ ] P.2 Click an entry → old vs. new values side by side (diff).
-- [ ] P.3 Filters: Entity type (e.g. Batch), Action (e.g. `batch.released`), User, Request ID, From date. **Clear filters** resets them.
-- [ ] P.4 Click "Show this entity's full history" on a batch entry → every change to that batch in order.
-- [ ] P.5 **Verify hash chain** → green "Chain intact · N" with the number of records checked.
-- [ ] P.6 Failed signature attempts (J.3.3) are visible in the trail.
-- [ ] P.7 As **auditor@** (VIEWER) the page is not available; as **qa@** it is, and Verify is offered (`audit.verify`).
+- [ ] P.1 Newest first: number, time, action, record, person. Your own actions from this guide are there.
+- [ ] P.2 Click an entry → old and new values side by side.
+- [ ] P.3 Filters: record type (for example *Batch*), action, person, request ID, from and to date. The text boxes search after you stop typing. **Clear filters** empties everything.
+- [ ] P.3a The **Action** box matches words anywhere in the action name: `release` finds batch releases (`BATCH_FINAL_RELEASE_21CFR`), `order approved` finds `PURCHASE_ORDER_APPROVED`, and `purchase_order.created` also works. Nonsense words → no entries.
+- [ ] P.4 On a batch entry, "Show this entity's full history" → every change to that batch, in order.
+- [ ] P.5 **Verify hash chain** → green "Chain intact" with the number of records checked.
+- [ ] P.6 Failed signature attempts (J.3.3) are in the trail.
+- [ ] P.7 As `auditor@` (Viewer) the page is not available; as `qa@` it is, including **Verify**.
 
 ---
 
 ## Q. Notifications and email
 
-- [ ] Q.1 The bell shows an unread count; opening it lists recent notifications with severity badges and "View all notifications".
-- [ ] Q.2 **Mark all read** in the bell → the count goes to 0 ("You are all caught up").
-- [ ] Q.3 **Notifications** page: filter by read state and severity; **Mark read** on one; **Mark all read**.
-- [ ] Q.4 Trigger a new event (e.g. recall a test batch, or open an excursion) → within about 30 seconds the bell count rises for the users who should hear about it (sign in as one of them).
-- [ ] Q.5 Mailpit has the matching emails for critical events (recall, excursion) and the password-reset emails from section A.
+**What this is for:** alerts for the people who need to act (recalls, excursions, approvals).
+**Before you start:** sign in as `owner@`.
+
+- [ ] Q.1 The bell shows an unread count; opening it lists recent alerts with severity and "View all notifications".
+- [ ] Q.2 **Mark all read** in the bell → the count goes to 0.
+- [ ] Q.3 **Notifications** page: filter *Read and unread* / *Unread only* and by severity (**Clear filters** resets); **Mark read** on one; **Mark all read**.
+- [ ] Q.4 Cause an event (recall a test batch, or open an excursion as in N.2.3) → within about 30 seconds the bell count rises for the people who should hear about it.
+- [ ] Q.5 Mailpit has the emails for critical events (recall, excursion) and the password-reset emails from A.5.
 
 ---
 
 ## R. Reports and exports
 
-**Reports** page, **inventory@** or **owner**.
+**What this is for:** ready-made operational and compliance reports, exportable to CSV or Excel.
+**Before you start:** sign in as `owner@` or `inventory@`. Open **Reports**.
 
-- [ ] R.1 Eight reports: Inventory valuation, Stock movements, Expiry exposure, Temperature excursions, Compliance incidents, Purchasing, Supplier performance, Warehouse utilisation. Each shows data for the demo org.
-- [ ] R.2 Filters (From/To, Warehouse, Product, Supplier) change the results; impossible filters → "No data for these filters". **Refresh** reloads.
-- [ ] R.3 **CSV** export → "Export queued: it will appear under “Your exports” when ready". It moves from Pending/Processing to Completed.
-- [ ] R.4 **Excel** export → same; the downloaded `.xlsx` opens in Excel / LibreOffice with the same rows as the screen.
-- [ ] R.5 **Your exports** lists the six demo exports (Completed) and yours; **Download** works for each.
-- [ ] R.6 As **procurement@**: reports are readable but export buttons are missing (no `report.export`).
-
----
-
-## S. System health (outbox and dead letters)
-
-**System health** page, **owner** only.
-
-- [ ] S.1 Tiles: Pending, Published, Dead-lettered, Oldest pending (relay lag). Pending stays near 0 and Published grows as you work.
-- [ ] S.2 **Dead-letter queue** normally reads "Dead-letter queue is empty. Every event was delivered."
-- [ ] S.3 **(optional, terminal)** Simulate a broker outage: `docker compose stop rabbitmq`, do a few actions in the console (e.g. issue stock), watch **Pending** rise; `docker compose start rabbitmq` → within a minute Pending drains back to 0. The actions themselves still succeed during the outage (that is the point of the outbox).
-- [ ] S.4 If any events are dead-lettered: **Replay** one → "Re-queued <event>"; **Replay all** for an event type.
+- [ ] R.1 Eight reports: Inventory valuation, Stock movements, Expiry exposure, Temperature excursions, Compliance incidents, Purchasing, Supplier performance, Warehouse utilisation. Each shows demo data.
+- [ ] R.2 Filters (from and to date, warehouse, product, supplier) wrap neatly and change the results; **Clear filters** resets; impossible filters → "No data for these filters". **Refresh** reloads.
+- [ ] R.3 **CSV** → the export is queued and appears under **Your exports**, moving from pending to completed.
+- [ ] R.4 **Excel** → the same; the `.xlsx` opens in Excel or LibreOffice with the same rows as the screen.
+- [ ] R.5 **Your exports** lists the six demo exports and yours; **Download** works for each.
+- [ ] R.6 As `procurement@`: reports are readable but there are no export buttons.
 
 ---
 
-## T. Users, roles and permissions
+## S. System health
 
-**Users & roles**, **owner**.
+**What this is for:** PharmaTrace sends events (a batch released, a recall) to connected systems
+through a queue. This page shows whether they are getting through, and lets an administrator resend
+any that failed.
+**Before you start:** sign in as `owner@`. Open **System health**.
+
+- [ ] S.1 Tiles: **Waiting to send**, **Delivered**, **Failed**, **Oldest waiting** ("How long the oldest event has waited"). Waiting stays near 0 and Delivered grows as you work.
+- [ ] S.2 **Failed events** normally reads "No failed events. Every event was delivered."
+- [ ] S.3 **(optional, terminal)** `docker compose stop rabbitmq`, do a few actions (for example issue stock), watch **Waiting to send** rise; `docker compose start rabbitmq` → within a minute it drains back to 0. Your actions still succeed during the outage.
+- [ ] S.4 If any events failed: **Resend** one, or pick an event type and **Resend all**.
+
+---
+
+## T. Users and roles
+
+**What this is for:** who can sign in, and what each role is allowed to do.
+**Before you start:** sign in as `owner@`. Open **Users & roles**.
 
 ### T.1 Users
-- [ ] T.1.1 12 demo users; search by name or email; filter by role and status (one inactive: Victor Hale).
-- [ ] T.1.2 **Add user** → temporary password shorter than 12 characters or without a symbol → refused. Valid → "<name> added as <role>". The password field has the eye toggle.
-- [ ] T.1.3 Sign in as the new user in a private window → works; menus match their role (section C).
-- [ ] T.1.4 Change their role → "<name> is now <role>"; after they sign in again their menu changes.
-- [ ] T.1.5 **Deactivate** them with a reason → the dialog warns they are signed out everywhere → their private window is sent to `/login` on its next action, and sign-in is refused.
+- [ ] T.1.1 12 demo users. Search by name or email (the **×** clears it); filter by role and status (*Active* / *Deactivated*; Victor Hale is deactivated). **Clear filters** resets.
+- [ ] T.1.2 **Add user** → a temporary password under 12 characters or without a symbol → refused. A valid one → added.
+- [ ] T.1.3 Sign in as the new user in a private window → works; the menu matches the role (section C).
+- [ ] T.1.4 Change their role → after they sign in again, their menu changes.
+- [ ] T.1.5 **Deactivate** them with a reason → the dialog warns they will be signed out everywhere → their private window is sent to sign in on its next click, and signing in is refused.
 - [ ] T.1.6 **Reactivate** → they can sign in again.
-- [ ] T.1.7 As **manager@** (`user.read` only): the users list is visible, but no Add user / Deactivate / role change.
+- [ ] T.1.7 As `manager@`: the list is visible, but no Add user, Deactivate or role change.
 
 ### T.2 Roles and permissions
-- [ ] T.2.1 **Roles & permissions** tab: the 10 built-in roles; built-in roles are read-only ("Create a custom role to tailor permissions").
-- [ ] T.2.2 **Custom role** "Night Shift" → stored as `NIGHT_SHIFT`. Tick `inventory.read` and `temperature.read` → **Save** → "Permissions saved; affected users must sign in again".
+- [ ] T.2.1 **Roles & permissions**: the 10 built-in roles are read-only ("Create a custom role to tailor permissions").
+- [ ] T.2.2 **Custom role** "Night Shift" → tick *inventory.read* and *temperature.read* → **Save** → saved; affected users must sign in again.
 - [ ] T.2.3 Give a test user this role → after signing in they see only Dashboard, Inventory, Transfers & counts and Cold chain.
-- [ ] T.2.4 **Delete** the role while a user has it → disabled. Move the user to another role → Delete works → "Role deleted".
+- [ ] T.2.4 **Delete** the role while someone has it → not possible. Move the user to another role → **Delete** works.
 
 ---
 
 ## U. API keys
 
-**API keys**, **owner**.
+**What this is for:** keys that let other systems (an ERP, a BI tool) read or write data without a
+person signing in. A key is shown once and never stored in readable form.
+**Before you start:** sign in as `owner@`. Open **API keys**.
 
-- [ ] U.1 Demo keys: "ERP integration (read-only)", "BI dashboard" active, "Legacy WMS bridge" revoked; prefixes only, never the full key.
-- [ ] U.2 **New key** "Test sync", expiry 30 days, a few permissions → **Create key** → "Copy your new key" dialog shows it **once**; **Copy key** → "Copied"; **Done**.
-- [ ] U.3 Reopen the page → the full key is no longer visible anywhere.
-- [ ] U.4 **(terminal)** `curl -H "X-API-Key: <key>" http://localhost:8000/api/v1/products` → 200 with the demo products (if you gave the key `product.read`).
-- [ ] U.5 **Revoke** it → "Test sync revoked"; the same curl now returns 401.
+- [ ] U.1 Demo keys "ERP integration (read-only)" and "BI dashboard" are active; **Show revoked** reveals "Legacy WMS bridge". Only the prefix of each key is shown; "Never" where a key was never used or never expires.
+- [ ] U.2 **New key** "Test sync", expiry *In 30 days*, a few permissions → **Create key** → the full key is shown **once**; **Copy key** → copied; **Done**.
+- [ ] U.3 Reload → the full key is not visible anywhere.
+- [ ] U.4 **(terminal)** `curl -H "X-API-Key: <key>" http://localhost:8000/api/v1/products` → 200 with the products (if the key has *product.read*).
+- [ ] U.5 **Revoke** → the same curl returns 401.
 
 ---
 
 ## V. Account settings and sessions
 
-Account menu → **Account settings**.
+**What this is for:** your own profile, password and signed-in devices.
+**Before you start:** account menu → **Account settings**. Use a test user for V.4 so the demo password stays as in Part 0.3.
 
-- [ ] V.1 **Profile**: change first name and mobile (`+14155550100`) → "Profile updated"; the name in the top bar changes. An invalid phone (`12345`) → refused with the E.164 hint.
-- [ ] V.2 **Password** (Part 1.9): each rule shows a message: "At least 12 characters", "Add a lowercase letter", "Add an uppercase letter", "Add a digit", "Add a symbol", "Passwords do not match". All three fields have the eye toggle.
-- [ ] V.3 Wrong current password → "Could not change password" (or a more specific message).
-- [ ] V.4 Valid change → "Password changed. Please sign in again." → sign in with the new password. (Use a test user, or change the demo password back afterwards so the table in 0.3 stays true.)
-- [ ] V.5 **Sessions**: sign in as the same user in a second browser → in the first, **Sign out everywhere** → "Signed out of all devices" → the second browser's next action sends it to `/login`.
+- [ ] V.1 **Profile**: email, role, organization, **licence number** and last sign-in are listed. Change first name and mobile (`+14155550100`) → saved; the name in the top bar changes. `12345` as mobile → refused with the international-format hint.
+- [ ] V.2 **Password**: each rule has its own message: "At least 12 characters", "Add a lowercase letter", "Add an uppercase letter", "Add a digit", "Add a symbol", "Passwords do not match".
+- [ ] V.3 Wrong current password → refused.
+- [ ] V.4 Valid change → you are asked to sign in again → sign in with the new password.
+- [ ] V.5 **Sessions**: sign in as the same user in a second browser → in the first, **Sign out everywhere** → the second browser's next click sends it to sign in.
 
 ---
 
-## W. Full lifecycle in your own organization (end to end)
+## W. Full lifecycle in a brand-new organization
 
-In the **Northwind Pharma Test** organization from A.4.4, starting from nothing. This proves a
-new customer can do everything without seed data. Use the owner plus users you create.
+**What this is for:** proving a new customer can do everything with no demo data.
+**Before you start:** sign in as the owner of **Northwind Pharma Test** (A.4.4). Part 2 is the
+short version of this.
 
-- [ ] W.1 Users: create a Procurement officer, a Warehouse operator, a QA officer, a Manager and a Compliance officer (T.1.2).
-- [ ] W.2 Master data: one warehouse with an ambient and a refrigerated location (F); one category; two products, one ambient and one 2–8 °C (E).
-- [ ] W.3 Supplier: procurement creates it, QA reviews and approves it (G).
-- [ ] W.4 PO: procurement creates and submits; manager approves (H).
-- [ ] W.5 Receiving: warehouse receives both lines; QA inspects Passed and accepts with batch details (I).
-- [ ] W.6 Release: the **owner** releases both batches with e-signatures (QA inspected, so QA cannot) (J).
-- [ ] W.7 Stock: FEFO check, issue, return through movement history, small count, large count approved by the manager, transfer approved and completed (K, L).
+- [ ] W.1 Users: create a procurement officer, a warehouse operator, a QA officer, a manager and a compliance officer (T.1.2).
+- [ ] W.2 Master data: a warehouse with an ambient and a refrigerated location (F); a category; two products, one ambient and one 2–8 °C (E).
+- [ ] W.3 Supplier: procurement creates it; QA reviews and approves it (G).
+- [ ] W.4 Purchase order: procurement creates and submits; the manager approves (H).
+- [ ] W.5 Delivery: warehouse logs both lines; QA inspects *Passed* and accepts with batch details (I).
+- [ ] W.6 Release: the owner releases both batches (QA inspected them, so QA may not) (J).
+- [ ] W.7 Stock: FEFO check, issue, a small count, a large count approved by the manager, a transfer approved and completed (K, L).
 - [ ] W.8 Cold chain: register a sensor on the refrigerated location; send a normal and an out-of-range reading with curl; investigate, resolve and close the excursion with two different people (N).
 - [ ] W.9 Compliance: raise, assign, resolve and close an incident with two different people (O).
 - [ ] W.10 Reports: export the inventory report and open it (R).
-- [ ] W.11 Audit: verify the hash chain; everything above is in the trail with the right user names (P).
-- [ ] W.12 Isolation: nothing from Meridian Biologics (Demo) is visible anywhere in this organization, and vice versa.
+- [ ] W.11 Audit: **Verify hash chain**; everything above is in the trail with the right names (P).
+- [ ] W.12 Isolation: nothing from Meridian Biologics is visible anywhere in this organization, and the other way round.
 
 ---
 
 ## X. Security behaviour
 
-- [ ] X.1 **No token in the browser.** Developer tools → Application → Cookies: `pt_access` and `pt_refresh` are **HttpOnly**. Local storage and session storage hold no token. Console: `document.cookie` does not show them.
-- [ ] X.2 **API still enforces permissions.** As **auditor@**, open http://localhost:3001/api/backend/api/v1/users → 403. As **warehouse@**, open http://localhost:3001/admin/users directly → the page shows an access error or empty state, never real user data.
-- [ ] X.3 **Proxy is narrow.** http://localhost:3001/api/backend/metrics → `404 NOT_FOUND`; only `/api/v1/*` is forwarded.
-- [ ] X.4 **Tenant isolation.** Copy a batch ID from the demo org, sign in to your Northwind org, open `/batches/<that id>` → "not found", not the batch.
-- [ ] X.5 **Session renewal.** Leave the console open for more than 15 minutes (the access-token lifetime, `ACCESS_TOKEN_EXPIRE_MINUTES` in `backend/.env`), then click around → you stay signed in (the token is renewed silently).
-- [ ] X.6 **Signed out everywhere** (V.5) and **deactivated user** (T.1.5) both end other sessions.
-- [ ] X.7 **Security headers.** Developer tools → Network → any page → response headers include `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff`.
+**What this is for:** checking that protection is real and not just hidden buttons.
+
+- [ ] X.1 **No token in the browser.** Developer tools → Application → Cookies: `pt_access` and `pt_refresh` are **HttpOnly**. Local storage and session storage hold no token; `document.cookie` in the console does not show them.
+- [ ] X.2 **The server enforces permissions.** As `auditor@`, open http://localhost:3001/api/backend/api/v1/users → 403. As `warehouse@`, open http://localhost:3001/admin/users → an access message or empty state, never real user data.
+- [ ] X.3 **The proxy is narrow.** http://localhost:3001/api/backend/metrics → 404; only `/api/v1/…` is forwarded.
+- [ ] X.4 **Organizations are isolated.** Copy a batch ID from the demo, sign in to Northwind, open `/batches/<that id>` → not found.
+- [ ] X.5 **Session renewal.** Leave the console open for more than 15 minutes, then click around → you stay signed in.
+- [ ] X.6 **Sign out everywhere** (V.5) and **deactivating a user** (T.1.5) both end other sessions.
+- [ ] X.7 **Security headers.** Developer tools → Network → any page → `X-Frame-Options: DENY` and `X-Content-Type-Options: nosniff`.
 
 ---
 
-## Y. Errors, empty states, mobile and accessibility
+## Y. Errors, empty states, phones and keyboard
 
-- [ ] Y.1 http://localhost:3001/does-not-exist → the 404 page with a link back to the dashboard.
-- [ ] Y.2 **Backend down:** `./start.sh stop` while signed in → the next action shows a readable error (toast or error panel with retry), not a white screen. `./start.sh -d` → retry works.
-- [ ] Y.3 Empty states: the Northwind org (before W) shows friendly "No …" messages with a hint on every list page.
-- [ ] Y.4 **Mobile width** (DevTools device toolbar, 375 px): sidebar hidden, **Open menu** button shows it, **Close menu** hides it; tables scroll sideways; dialogs fit the screen.
-- [ ] Y.5 **Keyboard:** press Tab on a fresh page → "Skip to content" appears first. Dialogs: Tab stays inside, Esc closes. Every button and menu works without a mouse.
-- [ ] Y.6 Loading states: lists show grey placeholder rows while loading; buttons show a spinner while saving and cannot be double-clicked.
-- [ ] Y.7 **Double submit:** click Issue or Approve twice quickly → only one movement / decision is recorded (check Movement history or the audit trail).
-- [ ] Y.8 Zoom the browser to 200 % → pages remain usable.
+- [ ] Y.1 http://localhost:3001/does-not-exist → the "not found" page with a link back to the dashboard.
+- [ ] Y.2 **Backend down:** `./start.sh stop` while signed in → the next action shows a readable message ("Something went wrong on our side", or "This information couldn't be loaded" with **Try again**), never a white screen or raw error codes. `./start.sh -d` → **Try again** works.
+- [ ] Y.3 **Error messages** throughout are plain sentences in a toast at the bottom right that closes by itself. They never show codes such as `LOCATION_CODE_TAKEN` or "Value error".
+- [ ] Y.4 Empty states: the Northwind organization (before W) shows a friendly "No …" message on every list.
+- [ ] Y.5 **Phone width** (developer tools device toolbar, 375 px): the sidebar is hidden behind **Open menu**; filter dropdowns sit two per row; tables scroll sideways; dialogs fit the screen.
+- [ ] Y.6 **Pagination:** lists longer than one page show "Showing 1–25 of N" with numbered pages; a single page shows "N results" only.
+- [ ] Y.7 **Keyboard:** Tab on a fresh page → "Skip to content" appears first. In dialogs Tab stays inside and Esc closes (or asks before discarding your changes). Everything works without a mouse.
+- [ ] Y.8 Loading: lists show grey placeholder rows; buttons show a spinner while saving and cannot be clicked twice.
+- [ ] Y.9 **Double submit:** click Issue or Approve twice quickly → only one movement or decision is recorded (check Movement history or the audit trail).
+- [ ] Y.10 Zoom the browser to 200 % → pages remain usable.
 
 ---
 
 ## Z. Wrap-up
 
-- [ ] Z.1 Audit trail → **Verify hash chain** still reports "Chain intact" in both organizations after everything you did.
-- [ ] Z.2 System health: Pending near 0, Dead-lettered 0 (or explained).
+- [ ] Z.1 Audit trail → **Verify hash chain** still reports "Chain intact" in both organizations.
+- [ ] Z.2 System health: Waiting to send near 0, Failed 0 (or explained).
 - [ ] Z.3 Logs: `backend/logs/backend.log` and the frontend log have no unexpected errors (`grep -i error`).
-- [ ] Z.4 Every unticked box is in the Issue log below.
-
-Want a fresh demo to repeat the run? `.venv/bin/python scripts/seed_demo.py --org-suffix 2` creates a
-second, untouched demo organization (`owner@meridian2.example.com`, same password).
+- [ ] Z.4 Every unticked box is in the Issue log below, and the progress tracker (Part 3) is up to date.
 
 ---
 

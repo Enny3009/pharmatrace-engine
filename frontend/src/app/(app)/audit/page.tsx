@@ -201,7 +201,7 @@ function AuditView() {
               ))}
             </FilterSelect>
             <SearchInput label="Entity ID" placeholder="Entity ID (UUID)…" value={f.entity_id} onSearch={(v) => set({ entity_id: v })} />
-            <SearchInput label="Action" placeholder="Action, e.g. batch.released" value={f.action} onSearch={(v) => set({ action: v })} />
+            <SearchInput label="Action" placeholder="Action, e.g. release" value={f.action} onSearch={(v) => set({ action: v })} />
             <FilterSelect aria-label="User" value={f.user_id} onChange={(e) => set({ user_id: e.target.value })}>
               <option value="">Any user</option>
               {users.data?.items.map((u) => (

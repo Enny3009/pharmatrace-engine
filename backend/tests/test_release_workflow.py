@@ -185,3 +185,31 @@ async def test_po_to_release_to_issue(client: AsyncClient, test_auth_context: di
             "inventory.issued",
         } <= events
         assert (await AuditService.verify_chain_integrity(s, org))["verified"] is True
+
+
+@pytest.mark.asyncio
+async def test_audit_action_search_matches_words(client: AsyncClient, test_auth_context: dict) -> None:
+    ctx = test_auth_context
+    org = ctx["organization_id"]
+    admin = await login(client, ctx["admin_email"], ctx["password"])
+    base = await make_stock(org)
+    supplier_id = await make_supplier(org)
+    po = await client.post(
+        "/purchase-orders",
+        json={
+            "supplier_id": str(supplier_id),
+            "po_number": "PO-AUDIT-SEARCH",
+            "items": [{"product_id": str(base.product_id), "ordered_quantity": "5", "unit_cost": "1"}],
+        },
+        headers=admin,
+    )
+    assert po.status_code == 201, po.text
+
+    for term in ("PURCHASE_ORDER_CREATED", "purchase_order.created", "purchase order created", "order created"):
+        res = await client.get("/audit-ledger", params={"action": term}, headers=admin)
+        assert res.status_code == 200, res.text
+        actions = {row["action"] for row in res.json()["items"]}
+        assert actions == {"PURCHASE_ORDER_CREATED"}, (term, actions)
+
+    res = await client.get("/audit-ledger", params={"action": "no such action"}, headers=admin)
+    assert res.json()["items"] == []

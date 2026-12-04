@@ -5,6 +5,7 @@ There is deliberately no create/update/delete endpoint: entries are only ever ap
 backend inside business transactions. Also mounted at /audit-logs (guideline 2 path).
 """
 
+import re
 import uuid
 from datetime import date
 
@@ -44,7 +45,10 @@ async def list_audit_ledger(
     if user_id:
         stmt = stmt.where(AuditLedger.user_id == user_id)
     if action:
-        stmt = stmt.where(AuditLedger.action == action.upper())
+        # Actions are stored as BATCH_FINAL_RELEASE_21CFR and the like. Match every word
+        # the user typed ("batch release", "batch.released", "release") anywhere in the name.
+        for word in re.findall(r"[A-Za-z0-9]+", action):
+            stmt = stmt.where(AuditLedger.action.ilike(f"%{word.upper()}%"))
     if entity_type:
         stmt = stmt.where(AuditLedger.entity_type == entity_type.upper())
     if entity_id:
