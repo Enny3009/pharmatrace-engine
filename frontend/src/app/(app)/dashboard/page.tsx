@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   AlarmClock,
+  ArrowRight,
   Boxes,
   ClipboardCheck,
   FlaskConical,
@@ -13,32 +14,55 @@ import {
   Truck,
 } from "lucide-react";
 import Link from "next/link";
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type * as React from "react";
+import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { KpiCard } from "@/components/app/kpi";
+import { KpiCard, KpiGroup, type KpiTone } from "@/components/app/kpi";
 import { PageHeader } from "@/components/app/shell";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, Skeleton } from "@/components/ui/table";
 import { api, unwrap } from "@/lib/api/client";
 import { useCan, useMe } from "@/lib/auth";
+import { useLabels } from "@/lib/hooks";
 import { ago, humanize, qty } from "@/lib/utils";
 
-const BUCKET_ORDER = ["EXPIRED", "0-7_DAYS", "8-30_DAYS", "31-60_DAYS", "61-90_DAYS", ">90_DAYS"];
-const BUCKET_COLOR: Record<string, string> = {
-  EXPIRED: "var(--destructive)",
-  "0-7_DAYS": "var(--destructive)",
-  "8-30_DAYS": "var(--warning)",
-  "31-60_DAYS": "var(--warning)",
-  "61-90_DAYS": "var(--info)",
-  ">90_DAYS": "var(--success)",
-};
+const BUCKETS: { key: string; label: string; short: string; color: string }[] = [
+  { key: "EXPIRED", label: "Expired", short: "Expired", color: "var(--destructive)" },
+  { key: "0-7_DAYS", label: "0–7 days", short: "0–7d", color: "var(--destructive)" },
+  { key: "8-30_DAYS", label: "8–30 days", short: "8–30d", color: "var(--warning)" },
+  { key: "31-60_DAYS", label: "31–60 days", short: "31–60d", color: "var(--warning)" },
+  { key: "61-90_DAYS", label: "61–90 days", short: "61–90d", color: "var(--info)" },
+  { key: ">90_DAYS", label: "Over 90 days", short: "90d+", color: "var(--success)" },
+];
+
+/** Zero is good news for problem counts, so it shows as neutral instead of alarming. */
+function alertTone(n: number | undefined, tone: KpiTone): KpiTone {
+  return n ? tone : "neutral";
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
+}
+
+const TOOLTIP_STYLE = { background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 };
+const AXIS_TICK = { fontSize: 12, fill: "var(--muted-foreground)" };
+
+function ViewAll({ href, children = "View all" }: { href: string; children?: React.ReactNode }) {
+  return (
+    <Link href={href} className="inline-flex shrink-0 items-center gap-1 text-sm text-primary hover:underline">
+      {children} <ArrowRight className="size-3.5" />
+    </Link>
+  );
+}
 
 export default function DashboardPage() {
   const { data: me } = useMe();
   const canReports = useCan("report.read");
   const canTemp = useCan("temperature.read");
   const canApprovals = useCan("approval.read");
+  const { locationLabel } = useLabels();
 
   const summary = useQuery({
     queryKey: ["reports", "summary"],
@@ -69,12 +93,10 @@ export default function DashboardPage() {
   });
 
   const s = summary.data;
-  const buckets = BUCKET_ORDER.map((b) => ({
-    bucket: b.replace("_DAYS", "d").replace("_", " "),
-    key: b,
-    units: (expiry.data?.rows ?? [])
-      .filter((r) => r.expiry_bucket === b)
-      .reduce((sum, r) => sum + Number(r.quantity_on_hand ?? 0), 0),
+  const loading = summary.isLoading;
+  const buckets = BUCKETS.map((b) => ({
+    ...b,
+    units: (expiry.data?.rows ?? []).filter((r) => r.expiry_bucket === b.key).reduce((sum, r) => sum + Number(r.quantity_on_hand ?? 0), 0),
   }));
   const whRows = (warehouses.data?.rows ?? []).map((r) => ({
     code: String(r.code),
@@ -85,20 +107,91 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={me ? `Good ${new Date().getHours() < 12 ? "morning" : "afternoon"}, ${me.first_name}` : "Dashboard"}
-        description="Live operational and compliance status across your sites."
+        title={me ? `${greeting()}, ${me.first_name}` : "Dashboard"}
+        description="What needs attention across your sites today."
       />
 
       {canReports && (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiCard label="Units on hand" value={qty(s?.total_inventory_units, 0)} icon={Boxes} tone="brand" href="/inventory" loading={summary.isLoading} />
-          <KpiCard label="Expiring ≤ 30 days" value={s?.expiring_soon_30_days} icon={AlarmClock} tone="warning" href="/batches?expiry=30" loading={summary.isLoading} />
-          <KpiCard label="Quarantined batches" value={s?.quarantined_batches} icon={FlaskConical} tone="danger" href="/batches?quality_status=QUARANTINED" loading={summary.isLoading} />
-          <KpiCard label="Expired with stock" value={s?.expired_batches} icon={PackageX} tone="danger" href="/batches?quality_status=EXPIRED" loading={summary.isLoading} />
-          <KpiCard label="Open incidents" value={s?.open_compliance_incidents} icon={ShieldAlert} tone={s?.open_compliance_incidents ? "danger" : "success"} href="/compliance" loading={summary.isLoading} />
-          <KpiCard label="Open excursions" value={s?.open_temperature_excursions} icon={Thermometer} tone={s?.open_temperature_excursions ? "danger" : "success"} href="/cold-chain" loading={summary.isLoading} />
-          <KpiCard label="Pending approvals" value={s?.pending_approvals} icon={ClipboardCheck} tone="warning" href="/approvals" loading={summary.isLoading} />
-          <KpiCard label="Open purchase orders" value={s?.open_purchase_orders} icon={ShoppingCart} href="/purchase-orders" hint={`${s?.active_suppliers ?? "-"} qualified suppliers`} loading={summary.isLoading} />
+        <div className="space-y-5">
+          <KpiGroup title="Stock and batches">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <KpiCard
+                label="Units on hand"
+                value={qty(s?.total_inventory_units, 0)}
+                icon={Boxes}
+                tone="brand"
+                href="/inventory"
+                loading={loading}
+              />
+              <KpiCard
+                label="Expiring within 30 days"
+                value={s?.expiring_soon_30_days}
+                icon={AlarmClock}
+                tone={alertTone(s?.expiring_soon_30_days, "warning")}
+                href="/batches?expiry=30"
+                loading={loading}
+              />
+              <KpiCard
+                label="Expired, still in stock"
+                value={s?.expired_batches}
+                icon={PackageX}
+                tone={alertTone(s?.expired_batches, "danger")}
+                href="/batches?quality_status=EXPIRED"
+                loading={loading}
+              />
+              <KpiCard
+                label="In quarantine"
+                value={s?.quarantined_batches}
+                icon={FlaskConical}
+                tone={alertTone(s?.quarantined_batches, "warning")}
+                href="/batches?quality_status=QUARANTINED"
+                loading={loading}
+              />
+            </div>
+          </KpiGroup>
+
+          <div className="grid gap-5 xl:grid-cols-5">
+            <KpiGroup title="Quality and cold chain" className="xl:col-span-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <KpiCard
+                  label="Open incidents"
+                  value={s?.open_compliance_incidents}
+                  icon={ShieldAlert}
+                  tone={alertTone(s?.open_compliance_incidents, "danger")}
+                  href="/compliance"
+                  loading={loading}
+                />
+                <KpiCard
+                  label="Open excursions"
+                  value={s?.open_temperature_excursions}
+                  icon={Thermometer}
+                  tone={alertTone(s?.open_temperature_excursions, "danger")}
+                  href="/cold-chain?status=OPEN"
+                  loading={loading}
+                />
+                <KpiCard
+                  label="Approvals waiting"
+                  value={s?.pending_approvals}
+                  icon={ClipboardCheck}
+                  tone={alertTone(s?.pending_approvals, "warning")}
+                  href="/approvals"
+                  loading={loading}
+                />
+              </div>
+            </KpiGroup>
+            <KpiGroup title="Procurement" className="xl:col-span-2">
+              <div className="grid grid-cols-2 gap-3">
+                <KpiCard
+                  label="Open purchase orders"
+                  value={s?.open_purchase_orders}
+                  icon={ShoppingCart}
+                  href="/purchase-orders"
+                  loading={loading}
+                />
+                <KpiCard label="Approved suppliers" value={s?.active_suppliers} icon={Truck} href="/suppliers" loading={loading} />
+              </div>
+            </KpiGroup>
+          </div>
         </div>
       )}
 
@@ -107,22 +200,34 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle>Stock by time to expiry</CardTitle>
-              <CardDescription>Units on hand, grouped by days remaining (FEFO risk).</CardDescription>
+              <CardDescription>Units on hand, grouped by how long until they expire.</CardDescription>
             </CardHeader>
             <CardContent className="h-64">
               {expiry.isLoading ? (
                 <Skeleton className="h-full" />
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={buckets} margin={{ left: -10 }}>
+                  <BarChart data={buckets} margin={{ top: 16, left: 0, right: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="bucket" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                    <YAxis tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                    <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8 }} />
+                    <XAxis dataKey="short" tick={AXIS_TICK} interval={0} />
+                    <YAxis tick={AXIS_TICK} tickFormatter={(v: number) => v.toLocaleString()} width={56} />
+                    <Tooltip
+                      contentStyle={TOOLTIP_STYLE}
+                      cursor={{ fill: "var(--muted)" }}
+                      formatter={(v) => Number(v).toLocaleString()}
+                      labelFormatter={(s) => BUCKETS.find((b) => b.short === s)?.label ?? String(s)}
+                    />
                     <Bar dataKey="units" name="Units" radius={[4, 4, 0, 0]}>
                       {buckets.map((b) => (
-                        <Cell key={b.key} fill={BUCKET_COLOR[b.key]} />
+                        <Cell key={b.key} fill={b.color} />
                       ))}
+                      <LabelList
+                        dataKey="units"
+                        position="top"
+                        fontSize={11}
+                        fill="var(--muted-foreground)"
+                        formatter={(v: unknown) => (Number(v) ? Number(v).toLocaleString() : "")}
+                      />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -134,7 +239,7 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle>Stock by warehouse</CardTitle>
-              <CardDescription>On hand vs. held in quarantine.</CardDescription>
+              <CardDescription>Units on hand at each site, with the share held in quarantine.</CardDescription>
             </CardHeader>
             <CardContent className="h-64">
               {warehouses.isLoading ? (
@@ -143,11 +248,12 @@ export default function DashboardPage() {
                 <EmptyState title="No warehouses yet" icon={Truck} />
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={whRows} margin={{ left: -10 }}>
+                  <BarChart data={whRows} margin={{ left: 0, right: 8 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                    <XAxis dataKey="code" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                    <YAxis tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
-                    <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8 }} />
+                    <XAxis dataKey="code" tick={AXIS_TICK} />
+                    <YAxis tick={AXIS_TICK} tickFormatter={(v: number) => v.toLocaleString()} width={56} />
+                    <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "var(--muted)" }} formatter={(v) => Number(v).toLocaleString()} />
+                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
                     <Bar dataKey="onHand" name="On hand" stackId="a" fill="var(--primary)" />
                     <Bar dataKey="quarantined" name="Quarantined" stackId="a" fill="var(--destructive)" radius={[4, 4, 0, 0]} />
                   </BarChart>
@@ -159,19 +265,24 @@ export default function DashboardPage() {
 
         {canTemp && (
           <Card>
-            <CardHeader>
-              <CardTitle>Open temperature excursions</CardTitle>
+            <CardHeader className="flex-row items-start justify-between gap-3">
+              <div>
+                <CardTitle>Open temperature excursions</CardTitle>
+                <CardDescription>Storage locations currently outside their allowed range.</CardDescription>
+              </div>
+              <ViewAll href="/cold-chain?status=OPEN" />
             </CardHeader>
             <CardContent className="p-0">
               {excursions.data?.items.length ? (
                 <ul className="divide-y">
                   {excursions.data.items.map((e) => (
                     <li key={e.id}>
-                      <Link href={`/cold-chain?excursion=${e.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/40">
-                        <span>
-                          <span className="font-medium tabular">{qty(e.observed_temperature)} °C</span>
-                          <span className="ml-2 text-sm text-muted-foreground">
-                            allowed {qty(e.allowed_minimum)}…{qty(e.allowed_maximum)} °C · {ago(e.started_at)}
+                      <Link href="/cold-chain?status=OPEN" className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/40">
+                        <span className="min-w-0">
+                          <span className="block font-medium">{locationLabel(e.storage_location_id)}</span>
+                          <span className="block text-sm text-muted-foreground">
+                            <span className="tabular">{qty(e.observed_temperature)} °C</span> (allowed {qty(e.allowed_minimum)} to{" "}
+                            {qty(e.allowed_maximum)} °C), started {ago(e.started_at)}
                           </span>
                         </span>
                         <StatusBadge status={e.severity} />
@@ -180,7 +291,7 @@ export default function DashboardPage() {
                   ))}
                 </ul>
               ) : (
-                <EmptyState title="Cold chain is within range" description="No open excursions." icon={Thermometer} />
+                <EmptyState title="Every location is within range" description="No open temperature excursions." icon={Thermometer} />
               )}
             </CardContent>
           </Card>
@@ -188,8 +299,12 @@ export default function DashboardPage() {
 
         {canApprovals && (
           <Card>
-            <CardHeader>
-              <CardTitle>Waiting for your decision</CardTitle>
+            <CardHeader className="flex-row items-start justify-between gap-3">
+              <div>
+                <CardTitle>Waiting for your decision</CardTitle>
+                <CardDescription>Requests you are allowed to approve or reject.</CardDescription>
+              </div>
+              <ViewAll href="/approvals" />
             </CardHeader>
             <CardContent className="p-0">
               {pending.data?.items.length ? (
@@ -197,9 +312,9 @@ export default function DashboardPage() {
                   {pending.data.items.map((a) => (
                     <li key={a.id}>
                       <Link href="/approvals" className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/40">
-                        <span>
-                          <span className="font-medium">{humanize(a.request_type)}</span>
-                          <span className="ml-2 text-sm text-muted-foreground">requested {ago(a.requested_at)}</span>
+                        <span className="min-w-0">
+                          <span className="block font-medium">{humanize(a.request_type)}</span>
+                          <span className="block text-sm text-muted-foreground">Requested {ago(a.requested_at)}</span>
                         </span>
                         <StatusBadge status={a.status} />
                       </Link>

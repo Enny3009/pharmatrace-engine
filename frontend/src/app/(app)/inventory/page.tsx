@@ -186,7 +186,7 @@ function InventoryView() {
         actions={<FefoTool />}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <KpiCard label="On hand" value={qty(s?.total_units_on_hand, 0)} icon={Boxes} tone="brand" loading={summary.isLoading} />
         <KpiCard
           label="Available"

@@ -216,10 +216,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
             <Menu />
           </Button>
-          <div className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
-            {me?.organization.name}
-            {me && <span className="ml-2 font-mono text-xs">licence {me.organization.license_number}</span>}
-          </div>
+          <div className="min-w-0 flex-1 truncate text-sm font-medium">{me?.organization.name}</div>
           <ThemeToggle />
           <NotificationBell />
           <UserMenu />

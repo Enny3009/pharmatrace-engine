@@ -81,6 +81,8 @@ function Profile() {
             <dd>{me && <Badge tone="brand">{humanize(me.role.name)}</Badge>}</dd>
             <dt className="text-muted-foreground">Organization</dt>
             <dd>{me?.organization.name}</dd>
+            <dt className="text-muted-foreground">Licence number</dt>
+            <dd className="font-mono text-xs leading-5">{me?.organization.license_number}</dd>
             <dt className="text-muted-foreground">Last sign-in</dt>
             <dd>{dateTime(me?.last_login_at)}</dd>
           </dl>

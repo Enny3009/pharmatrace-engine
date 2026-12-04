@@ -358,7 +358,7 @@ class Seeder:
         self.time_travel = time_travel
         tag = f"-{suffix}" if suffix else ""
         self.domain = f"meridian{suffix}.example.com"
-        self.org_name = f"Meridian Biologics{' ' + suffix if suffix else ''} (Demo)"
+        self.org_name = f"Meridian Biologics{' ' + suffix if suffix else ''}"
         self.tag = tag
         self.s: dict[str, Session] = {}
         self.org_id = ""
