@@ -69,6 +69,12 @@ async def test_device_ingest_excursion_investigation_lifecycle(
         json={"notes": "Door alarm log pulled"},
         headers=qa,
     )
+    # The dashboard counts OPEN and INVESTIGATING together; the list filter must match it.
+    still_open = (
+        await client.get("/temperature/excursions?status=OPEN,INVESTIGATING", headers=qa)
+    ).json()["items"]
+    assert exc["id"] in {e["id"] for e in still_open}
+    assert {e["status"] for e in still_open} <= {"OPEN", "INVESTIGATING"}
     ongoing = await client.post(
         f"/temperature/excursions/{exc['id']}/resolve",
         json={"resolution": "Door seal replaced", "product_impact": "QUARANTINE_MAINTAINED"},
@@ -131,6 +137,11 @@ async def test_compliance_incident_and_rules(client: AsyncClient, test_auth_cont
         headers=admin,
     )
     assert assigned.json()["status"] == "ASSIGNED"
+    open_or_assigned = (
+        await client.get("/compliance/incidents?status=OPEN,ASSIGNED", headers=admin)
+    ).json()["items"]
+    assert iid in {i["id"] for i in open_or_assigned}
+    assert {i["status"] for i in open_or_assigned} <= {"OPEN", "ASSIGNED"}
     resolved = await client.post(
         f"/compliance/incidents/{iid}/resolve",
         json={"resolution_notes": "Mis-pick corrected"},

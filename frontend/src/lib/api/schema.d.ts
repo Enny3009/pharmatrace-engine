@@ -492,6 +492,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/warehouses/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete unused warehouses permanently
+         * @description Deletes each warehouse that nothing refers to yet. Anything with history is skipped with the reason (deactivate it instead). Recorded in the audit ledger.
+         */
+        post: operations["delete_warehouses_api_v1_warehouses_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouses/locations/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete unused storage locations permanently
+         * @description Deletes each storage location that nothing refers to yet. Anything with history is skipped with the reason (deactivate it instead). Recorded in the audit ledger.
+         */
+        post: operations["delete_locations_api_v1_warehouses_locations_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/locations/{location_id}": {
         parameters: {
             query?: never;
@@ -633,6 +673,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/products/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete unused products permanently
+         * @description Deletes each product that nothing refers to yet. Anything with history is skipped with the reason (deactivate it instead). Recorded in the audit ledger.
+         */
+        post: operations["delete_products_api_v1_products_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/product-categories": {
         parameters: {
             query?: never;
@@ -680,6 +740,26 @@ export interface paths {
         put?: never;
         /** Reactivate category */
         post: operations["reactivate_category_api_v1_product_categories__category_id__reactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/product-categories/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete unused categories permanently
+         * @description Deletes each categorie that nothing refers to yet. Anything with history is skipped with the reason (deactivate it instead). Recorded in the audit ledger.
+         */
+        post: operations["delete_categories_api_v1_product_categories_delete_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -819,6 +899,26 @@ export interface paths {
         get: operations["supplier_purchase_orders_api_v1_suppliers__supplier_id__purchase_orders_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete unused suppliers permanently
+         * @description Deletes each supplier that nothing refers to yet. Anything with history is skipped with the reason (deactivate it instead). Recorded in the audit ledger.
+         */
+        post: operations["delete_suppliers_api_v1_suppliers_delete_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3140,6 +3240,21 @@ export interface components {
              */
             reason: string;
         };
+        /**
+         * BulkDeleteRequest
+         * @description Records to delete permanently. Only records nothing refers to yet are deleted.
+         */
+        BulkDeleteRequest: {
+            /** Ids */
+            ids: string[];
+        };
+        /** BulkDeleteResult */
+        BulkDeleteResult: {
+            /** Deleted */
+            deleted: components["schemas"]["DeletedItem"][];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedItem"][];
+        };
         /** CertificateMetadata */
         CertificateMetadata: {
             /**
@@ -3364,6 +3479,16 @@ export interface components {
         DecisionRequest: {
             /** Comments */
             comments: string;
+        };
+        /** DeletedItem */
+        DeletedItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
         };
         /**
          * DosageFormEnum
@@ -4931,6 +5056,18 @@ export interface components {
         SignedBatchActionResponse: {
             batch: components["schemas"]["BatchRead"];
             signature: components["schemas"]["ElectronicSignatureRead"];
+        };
+        /** SkippedItem */
+        SkippedItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+            /** Reason */
+            reason: string;
         };
         /** StockIssueRequest */
         StockIssueRequest: {
@@ -7074,6 +7211,72 @@ export interface operations {
             };
         };
     };
+    delete_warehouses_api_v1_warehouses_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_locations_api_v1_warehouses_locations_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_location_api_v1_locations__location_id__get: {
         parameters: {
             query?: never;
@@ -7516,6 +7719,39 @@ export interface operations {
             };
         };
     };
+    delete_products_api_v1_products_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkDeleteResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_categories_api_v1_product_categories_get: {
         parameters: {
             query?: {
@@ -7664,6 +7900,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductCategoryRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_categories_api_v1_product_categories_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkDeleteResult"];
                 };
             };
             /** @description Validation Error */
@@ -8051,6 +8320,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedResponse_PORead_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_suppliers_api_v1_suppliers_delete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkDeleteResult"];
                 };
             };
             /** @description Validation Error */

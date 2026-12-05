@@ -1,4 +1,5 @@
 # app/schemas/common.py
+import uuid
 from typing import Generic, TypeVar
 
 from pydantic import BaseModel, Field
@@ -47,3 +48,25 @@ class ReasonRequest(BaseModel):
     """Body for cancel / withdraw style actions."""
 
     reason: str = Field(..., min_length=3, max_length=1000)
+
+
+class BulkDeleteRequest(BaseModel):
+    """Records to delete permanently. Only records nothing refers to yet are deleted."""
+
+    ids: list[uuid.UUID] = Field(..., min_length=1, max_length=100)
+
+
+class DeletedItem(BaseModel):
+    id: uuid.UUID
+    label: str
+
+
+class SkippedItem(BaseModel):
+    id: uuid.UUID
+    label: str | None
+    reason: str
+
+
+class BulkDeleteResult(BaseModel):
+    deleted: list[DeletedItem]
+    skipped: list[SkippedItem]

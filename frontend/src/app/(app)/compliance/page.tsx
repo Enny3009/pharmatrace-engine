@@ -387,6 +387,7 @@ function IncidentsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof 
         >
           <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
             <option value="">Any status</option>
+            <option value="OPEN,ASSIGNED">Open or assigned</option>
             {["OPEN", "ASSIGNED", "RESOLVED", "CLOSED"].map((s) => (
               <option key={s} value={s}>
                 {humanize(s)}

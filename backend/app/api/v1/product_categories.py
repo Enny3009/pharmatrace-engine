@@ -10,7 +10,9 @@ from app.core.database import get_db
 from app.core.exceptions import DomainError, DuplicateRequest
 from app.models.product import Product, ProductCategory
 from app.models.user import User
+from app.schemas.common import BulkDeleteRequest, BulkDeleteResult
 from app.schemas.product import ProductCategoryCreate, ProductCategoryRead, ProductCategoryUpdate
+from app.services import deletion_service
 from app.services.ledger_service import LedgerService
 
 router = APIRouter(prefix="/product-categories", tags=["Product Catalog"])
@@ -179,3 +181,20 @@ async def reactivate_category(
     await db.commit()
     await db.refresh(category)
     return category
+
+
+@router.post(
+    "/delete",
+    response_model=BulkDeleteResult,
+    summary="Delete unused categories permanently",
+    description="Deletes each categorie that nothing refers to yet. Anything with history is "
+    "skipped with the reason (deactivate it instead). Recorded in the audit ledger.",
+)
+async def delete_categories(
+    payload: BulkDeleteRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = require("product.manage"),
+) -> BulkDeleteResult:
+    return await deletion_service.bulk_delete(
+        db, current_user, payload.ids, deletion_service.CATEGORY
+    )

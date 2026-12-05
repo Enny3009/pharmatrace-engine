@@ -17,6 +17,7 @@ import Link from "next/link";
 import type * as React from "react";
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { AXIS_TICK, TOOLTIP_STYLE } from "@/components/app/chart";
 import { KpiCard, KpiGroup, type KpiTone } from "@/components/app/kpi";
 import { PageHeader } from "@/components/app/shell";
 import { StatusBadge } from "@/components/ui/badge";
@@ -28,12 +29,13 @@ import { useLabels } from "@/lib/hooks";
 import { ago, humanize, qty } from "@/lib/utils";
 
 const BUCKETS: { key: string; label: string; short: string; color: string }[] = [
-  { key: "EXPIRED", label: "Expired", short: "Expired", color: "var(--destructive)" },
-  { key: "0-7_DAYS", label: "0–7 days", short: "0–7d", color: "var(--destructive)" },
-  { key: "8-30_DAYS", label: "8–30 days", short: "8–30d", color: "var(--warning)" },
-  { key: "31-60_DAYS", label: "31–60 days", short: "31–60d", color: "var(--warning)" },
-  { key: "61-90_DAYS", label: "61–90 days", short: "61–90d", color: "var(--info)" },
-  { key: ">90_DAYS", label: "Over 90 days", short: "90d+", color: "var(--success)" },
+  // One hue for stock that can still be used; red is kept for the one bucket that is a problem.
+  { key: "EXPIRED", label: "Expired", short: "Expired", color: "var(--chart-critical)" },
+  { key: "0-7_DAYS", label: "0–7 days", short: "0–7d", color: "var(--chart-1)" },
+  { key: "8-30_DAYS", label: "8–30 days", short: "8–30d", color: "var(--chart-1)" },
+  { key: "31-60_DAYS", label: "31–60 days", short: "31–60d", color: "var(--chart-1)" },
+  { key: "61-90_DAYS", label: "61–90 days", short: "61–90d", color: "var(--chart-1)" },
+  { key: ">90_DAYS", label: "Over 90 days", short: "90d+", color: "var(--chart-1)" },
 ];
 
 /** Zero is good news for problem counts, so it shows as neutral instead of alarming. */
@@ -45,9 +47,6 @@ function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
-
-const TOOLTIP_STYLE = { background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 };
-const AXIS_TICK = { fontSize: 12, fill: "var(--muted-foreground)" };
 
 function ViewAll({ href, children = "View all" }: { href: string; children?: React.ReactNode }) {
   return (
@@ -82,7 +81,7 @@ export default function DashboardPage() {
   });
   const excursions = useQuery({
     queryKey: ["excursions", "open"],
-    queryFn: () => unwrap(api.GET("/api/v1/temperature/excursions", { params: { query: { status: "OPEN", limit: 5 } } })),
+    queryFn: () => unwrap(api.GET("/api/v1/temperature/excursions", { params: { query: { status: "OPEN,INVESTIGATING", limit: 5 } } })),
     enabled: canTemp,
     refetchInterval: 30_000,
   });
@@ -158,7 +157,7 @@ export default function DashboardPage() {
                   value={s?.open_compliance_incidents}
                   icon={ShieldAlert}
                   tone={alertTone(s?.open_compliance_incidents, "danger")}
-                  href="/compliance"
+                  href="/compliance?status=OPEN,ASSIGNED"
                   loading={loading}
                 />
                 <KpiCard
@@ -166,7 +165,7 @@ export default function DashboardPage() {
                   value={s?.open_temperature_excursions}
                   icon={Thermometer}
                   tone={alertTone(s?.open_temperature_excursions, "danger")}
-                  href="/cold-chain?status=OPEN"
+                  href="/cold-chain?status=OPEN,INVESTIGATING"
                   loading={loading}
                 />
                 <KpiCard
@@ -217,7 +216,7 @@ export default function DashboardPage() {
                       formatter={(v) => Number(v).toLocaleString()}
                       labelFormatter={(s) => BUCKETS.find((b) => b.short === s)?.label ?? String(s)}
                     />
-                    <Bar dataKey="units" name="Units" radius={[4, 4, 0, 0]}>
+                    <Bar dataKey="units" name="Units" radius={[4, 4, 0, 0]} maxBarSize={56}>
                       {buckets.map((b) => (
                         <Cell key={b.key} fill={b.color} />
                       ))}
@@ -253,9 +252,31 @@ export default function DashboardPage() {
                     <XAxis dataKey="code" tick={AXIS_TICK} />
                     <YAxis tick={AXIS_TICK} tickFormatter={(v: number) => v.toLocaleString()} width={56} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: "var(--muted)" }} formatter={(v) => Number(v).toLocaleString()} />
-                    <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="onHand" name="On hand" stackId="a" fill="var(--primary)" />
-                    <Bar dataKey="quarantined" name="Quarantined" stackId="a" fill="var(--destructive)" radius={[4, 4, 0, 0]} />
+                    <Legend
+                      iconType="circle"
+                      iconSize={8}
+                      wrapperStyle={{ fontSize: 12 }}
+                      formatter={(v: string) => <span className="text-muted-foreground">{v}</span>}
+                    />
+                    <Bar
+                      dataKey="onHand"
+                      name="On hand"
+                      stackId="a"
+                      fill="var(--chart-1)"
+                      stroke="var(--card)"
+                      strokeWidth={2}
+                      maxBarSize={72}
+                    />
+                    <Bar
+                      dataKey="quarantined"
+                      name="Quarantined"
+                      stackId="a"
+                      fill="var(--chart-2)"
+                      stroke="var(--card)"
+                      strokeWidth={2}
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={72}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               )}
@@ -270,14 +291,17 @@ export default function DashboardPage() {
                 <CardTitle>Open temperature excursions</CardTitle>
                 <CardDescription>Storage locations currently outside their allowed range.</CardDescription>
               </div>
-              <ViewAll href="/cold-chain?status=OPEN" />
+              <ViewAll href="/cold-chain?status=OPEN,INVESTIGATING" />
             </CardHeader>
             <CardContent className="p-0">
               {excursions.data?.items.length ? (
                 <ul className="divide-y">
                   {excursions.data.items.map((e) => (
                     <li key={e.id}>
-                      <Link href="/cold-chain?status=OPEN" className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/40">
+                      <Link
+                        href="/cold-chain?status=OPEN,INVESTIGATING"
+                        className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-muted/40"
+                      >
                         <span className="min-w-0">
                           <span className="block font-medium">{locationLabel(e.storage_location_id)}</span>
                           <span className="block text-sm text-muted-foreground">

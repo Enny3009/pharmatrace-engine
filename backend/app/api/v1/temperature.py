@@ -343,7 +343,10 @@ async def list_temperature_excursions(
         TemperatureExcursion.organization_id == current_user.organization_id
     )
     if status_filter:
-        stmt = stmt.where(TemperatureExcursion.status == status_filter.upper())
+        # Comma-separated, so the dashboard can link to everything still open (OPEN,INVESTIGATING).
+        stmt = stmt.where(
+            TemperatureExcursion.status.in_([s.strip().upper() for s in status_filter.split(",")])
+        )
     if severity:
         stmt = stmt.where(TemperatureExcursion.severity == severity.upper())
     if location_id:

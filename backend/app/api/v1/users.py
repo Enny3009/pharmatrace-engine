@@ -11,7 +11,7 @@ from app.api.common import PageParams, apply_update, get_owned, page_params, pag
 from app.api.deps import require
 from app.core.database import get_db
 from app.core.exceptions import DomainError, DuplicateRequest, PermissionDenied, ResourceNotFound
-from app.core.security import hash_password
+from app.core.security import hash_password_async
 from app.models.user import Role, RolePermission, User
 from app.schemas.common import PaginatedResponse
 from app.schemas.user import UserCreate, UserRead, UserRoleChange, UserStatusChange, UserUpdate
@@ -118,7 +118,7 @@ async def create_user(
         organization_id=current_user.organization_id,
         role_id=role.id,
         email=email,
-        password_hash=hash_password(payload.password),
+        password_hash=await hash_password_async(payload.password),
         first_name=payload.first_name.strip(),
         last_name=payload.last_name.strip(),
         phone=payload.phone,

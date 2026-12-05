@@ -71,7 +71,8 @@ async def list_incidents(
         ComplianceIncident.organization_id == current_user.organization_id
     )
     if status_filter:
-        stmt = stmt.where(ComplianceIncident.status == status_filter.upper())
+        # Comma-separated, so the dashboard can link to everything still open (OPEN,ASSIGNED).
+        stmt = stmt.where(ComplianceIncident.status.in_([s.strip().upper() for s in status_filter.split(",")]))
     if severity:
         stmt = stmt.where(ComplianceIncident.severity == severity.upper())
     if incident_type:

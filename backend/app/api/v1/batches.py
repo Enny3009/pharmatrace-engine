@@ -21,7 +21,7 @@ from app.core.exceptions import (
     ResourceNotFound,
     SeparationOfDutiesViolation,
 )
-from app.core.security import verify_password
+from app.core.security import verify_password_async
 from app.core.state_machine import assert_transition, transition
 from app.models.batch import Batch
 from app.models.inventory import Inventory, StockMovement
@@ -609,7 +609,7 @@ async def release_batch(
     current_user: User = require("batch.release"),
 ) -> BatchReleaseResponse:
     # 1. Interactive Dual-Factor Password Re-authentication (§ 11.200)
-    if not verify_password(payload.reauth_password, current_user.password_hash):
+    if not await verify_password_async(payload.reauth_password, current_user.password_hash):
         # Append security violation audit entry
         await AuditService.append_audit_entry(
             db=db,

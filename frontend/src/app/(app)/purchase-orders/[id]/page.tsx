@@ -297,11 +297,7 @@ export default function PurchaseOrderDetail({ params }: { params: Promise<{ id: 
               )}
               {canApprove && s === "PENDING_APPROVAL" && (
                 <>
-                  <Button
-                    onClick={() => setDecision("approve")}
-                    disabled={!!isCreator}
-                    title={isCreator ? "You created this PO: another person must approve it" : undefined}
-                  >
+                  <Button onClick={() => setDecision("approve")} disabled={!!isCreator}>
                     <Check /> Approve
                   </Button>
                   <Button variant="outline" onClick={() => setDecision("reject")} disabled={!!isCreator}>
@@ -329,6 +325,11 @@ export default function PurchaseOrderDetail({ params }: { params: Promise<{ id: 
         }
       />
 
+      {p && canApprove && s === "PENDING_APPROVAL" && isCreator && (
+        <p role="note" className="mb-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
+          You created this purchase order, so another person must approve or reject it (separation of duties).
+        </p>
+      )}
       {!p ? (
         <Skeleton className="h-60" />
       ) : (

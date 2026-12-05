@@ -88,6 +88,9 @@ This creates **Meridian Biologics 2**. Its logins are the ones below with `merid
 `meridian` (for example `owner@meridian2.example.com`), with the same password. Use a new suffix
 (3, 4, …) whenever you want a clean start. Record names in this guide refer to a fresh organization.
 
+In a copy, the demo record numbers carry the same suffix: `ADA24D05` is `ADA24D05-2`, `PO-24002` is
+`PO-24002-2`, receipts are `GRN-2-2612-…`. Searching for the number without the suffix still finds it.
+
 ### 0.3 Accounts
 
 Password for every demo account: **`PharmaDemo2026!`**
@@ -244,7 +247,9 @@ with today's date (month and day) so the numbers are new each time.
 - [ ] **2.2 Approve** (`manager@`, second window). Open `PO-WALK-1204` → **Approve** with a short
   comment. → Status *Approved*. **Receive goods** now appears for warehouse staff.
 - [ ] **2.3 Receive** (`warehouse@`). Open the order → **Receive goods**: warehouse *WH-RTP*,
-  receipt number `GRN-WALK-1204`, location *U-ULT-02*, quantity 100 → **Log receipt**.
+  receipt number (a suggestion such as `GRN-PO-WALK-1204-1204` is filled in; keep it or type
+  `GRN-WALK-1204`), location *U-ULT-02*. **Received qty** is already filled with the 100 still
+  outstanding; check it still says 100 → **Log receipt**.
   → The order is *Received*; the delivery waits on **Receiving** with status *Pending*.
 - [ ] **2.4 Inspect** (`qa@`). **Receiving** → open `GRN-WALK-1204` → **Inspect** → result
   *Passed*, a short observation → **Record result**. → Status *Inspected*.
@@ -254,7 +259,8 @@ with today's date (month and day) so the numbers are new each time.
 - [ ] **2.6 Release** (`admin@`). **Batches** → `MRV-WALK-1204` → **Release** → release notes and
   your password → sign. → *Approved / Released*. (Hannah inspected it, so she may not release it.)
 - [ ] **2.7 Dispatch** (`warehouse@`). **Inventory** → find the `MRV-WALK-1204` row → **…** →
-  **Issue stock**: 10 units, purpose *Dispatch* → **Issue**. → Available goes from 100 to 90.
+  **Issue stock**: 10 units, purpose *Dispatch* → **Issue**. → On hand and Available for that row both go from 100 to 90 (they are equal because
+  the batch is released and nothing is reserved).
 - [ ] **2.8 Prove it** (`owner@`). Open the batch → **Traceability** shows supplier, delivery,
   inspection and current location; **Signatures** shows Grace's release. **Audit trail** (newest
   first) → the steps above appear at the top with each person's name. Type `release` in the
@@ -274,35 +280,25 @@ fixed bug, new wording or a rewritten step); only the listed steps need doing ag
 
 | Section | Status | Notes |
 |---|---|---|
-| Part 2 walkthrough | Not started | |
-| A.1 Sign in and out | Retest | A.1.4 (error now sits above the Sign in button), A.1.6 |
-| A.2 Deep link | Passed | |
-| A.3 Refused sign-ins | Passed | |
-| A.4 Register | Retest | A.4.1 (new link text), A.4.5 (duplicate email now refused) |
-| A.5 Reset password | Retest | all steps (the reset email failed before because of the duplicate account) |
-| B Layout | Passed | |
-| C Role menus | Passed | |
-| D Dashboard | Retest | redesigned: all steps |
-| E.1 Browse products | Retest | E.1.3 (Clear filters button) |
-| E.2 Create product | Retest | E.2.3 (readable message), E.2.5 (discard prompt) |
-| E.3 Edit and deactivate | Retest | E.3.3 (was a bug), E.3.4 (reactivate is new) |
-| E.4 Categories | Retest | E.4.2 (reactivate is new) |
-| F Warehouses | Retest | F.1, F.2, F.4–F.7 |
-| G.1 Browse suppliers | Retest | G.1.1 (count corrected in this guide) |
-| G.2 Create supplier | Passed | |
-| G.3 Qualification | Retest | G.3.3 (was a bug) |
-| G.4 Suspension | Not started | rewritten |
-| H.1 Browse POs | Passed | |
-| H.2 Create a draft | Retest | H.2.1 (explained) |
-| H.3 Submit and approve | Retest | H.3.2, H.3.3, H.3.6 (rewritten) |
-| H.4 Receive goods | Not started | |
-| I.1 Browse receipts | Passed | |
-| I.2–I.4 | Not started | rewritten |
-| J.1 Browse batches | Retest | J.1.3 (expiry filter) |
-| J.2 Batch detail | Retest | J.2.4 (Reason column), J.2.6 (was a bug) |
+| Part 2 walkthrough | Passed | |
+| A.1–A.4 | Passed | |
+| A.5 Reset password | Retest | A.5.5–A.5.6: a link only stops working once a new password has been set with it |
+| B, C | Passed | |
+| D Dashboard | Retest | D.2, D.3 (Open incidents / Open excursions now match their lists), D.4–D.5 (new chart colours) |
+| E.1, E.2, E.4 | Passed | E.2.5: the discard question is now a small dialog over the form; check it once |
+| E.3 Edit and deactivate | Retest | E.3.3 (the refusal now shows inside the dialog), E.3.4 (speed) |
+| F.1–F.8 Warehouses | Passed | |
+| G.1–G.3 | Passed | |
+| G.4 Suspension | Retest | the QA actions menu was empty; fixed |
+| H.1, H.2, H.4 | Passed | H.2.1 shows 5 if you approved an extra supplier yourself |
+| H.3 Submit and approve | Retest | H.3.2 (explanation now shown on the page), H.3.4 |
+| I.1 | Passed | |
+| I.2 Who may inspect | Retest | I.2.2 |
+| I.3, I.4 | Not started | |
+| J.1, J.2 | Passed | J.2.6: the chart now shades the product's own range |
 | J.3, J.4 | Not started | |
 | K – Z | Not started | |
-
+| E.5, F.9–F.11, G.5 Delete | New | permanent delete of unused records, one at a time or several at once |
 ---
 
 ## A. Sign-in, registration and passwords
@@ -397,8 +393,9 @@ enforces the same rules (section **X** proves it); the menu just hides what you 
 **Before you start:** sign in as `owner@` in the demo organization.
 
 - [ ] D.1 Three groups of tiles: **Stock and batches** (Units on hand, Expiring within 30 days, Expired, still in stock, In quarantine), **Quality and cold chain** (Open incidents, Open excursions, Approvals waiting) and **Procurement** (Open purchase orders, Approved suppliers). Tiles in a row are the same height.
-- [ ] D.2 A problem count shows amber or red only when it is above 0; a 0 shows in grey.
-- [ ] D.3 Click each tile → the matching list opens already filtered (for example **In quarantine** → Batches filtered to Quarantined; **Open excursions** → Cold chain filtered to Open).
+- [ ] D.2 Look at the small icon square on each problem tile (Expiring, Expired, In quarantine, Open incidents, Open excursions, Approvals waiting): it is amber or red when the number is above 0 and grey when it is 0. To see a change, resolve the last open item of one kind (or use your empty Northwind organization, where every tile is grey).
+- [ ] D.2a Charts use one teal for stock, burnt orange for quarantined stock and red only for the *Expired* bar. Legend text stays grey.
+- [ ] D.3 Click each tile → the matching list opens already filtered, and its count matches the tile (for example **In quarantine** → Batches filtered to Quarantined; **Open incidents** → Compliance filtered to *Open or assigned*; **Open excursions** → Cold chain filtered to *Open or investigating*).
 - [ ] D.4 **Stock by time to expiry**: each bar shows its number above it, even small ones; hovering shows the full label, such as "8–30 days".
 - [ ] D.5 **Stock by warehouse**: WH-BOS, WH-DUB and WH-RTP, with a legend (On hand / Quarantined) and the quarantined part in red.
 - [ ] D.6 **Open temperature excursions** names the location (for example "WH-DUB / C-REF-02"), the temperature and the allowed range, with a severity badge. **View all** opens Cold chain.
@@ -426,18 +423,30 @@ Other pages (orders, batches, inventory) pick products from here.
 - [ ] E.2.2 Create `SKU-TEST-<date>` "Test Vaccine 10 mcg", dosage form Vial, category Vaccines, storage Refrigerated, minimum 2 °C, maximum 8 °C, reorder level 50 → it appears in the list.
 - [ ] E.2.3 Minimum temperature higher than maximum → refused with a plain-English message saying which field is wrong.
 - [ ] E.2.4 An SKU that already exists → refused; the form stays open with your data.
-- [ ] E.2.5 Open **New product**, type in a field, then press **Esc** (or click outside, or the ×) → a "Discard your changes?" bar appears. **Keep editing** keeps your text; **Discard** closes the form.
+- [ ] E.2.5 Open **New product**, type in a field, then press **Esc** (or click outside, or the ×) → a small "Discard your changes?" dialog appears over the form. **Keep editing** keeps your text; **Discard** closes the form. Open **New product** again → it is empty and closes with Esc without asking.
 
 ### E.3 Edit, deactivate, reactivate
+A product's actions are in the **…** menu at the end of its row.
 - [ ] E.3.1 **Edit** your test product → SKU and dosage form are locked; change the name → saved.
 - [ ] E.3.2 **Deactivate** it (it has no stock) → it moves to *Inactive products*.
-- [ ] E.3.3 **Deactivate** *Panadol 500 mg Tablets* (has stock) → refused: "Panadol 500 mg Tablets still has N units in stock. Issue, transfer or write off the stock before deactivating it."
+- [ ] E.3.3 **Deactivate** *Panadol 500 mg Tablets* (has stock) → the dialog stays open and shows, in red: "Panadol 500 mg Tablets still has N units in stock. Issue, transfer or write off the stock before deactivating it."
 - [ ] E.3.4 Filter *Inactive products* → **Reactivate** your test product → back under *Active products*.
 
 ### E.4 Categories tab
 - [ ] E.4.1 Six demo categories. **New category** "Dermatology" → saved.
 - [ ] E.4.2 Edit its description → saved. **Deactivate** it → inactive. **Reactivate** it → active again. (A product cannot be reactivated while its category is inactive.)
-- [ ] E.4.3 As `warehouse@` (may read products, not change them): the lists show but no New / Edit / Deactivate buttons.
+- [ ] E.4.3 As `warehouse@` (may read products, not change them): the lists show but no New / Edit / Deactivate buttons, and no row checkboxes.
+
+### E.5 Delete unused products and categories
+**Why it works this way:** GMP rules require that a record with history is kept, so only records
+nothing refers to (no batches, stock, orders, deliveries or movements) can be deleted. Anything
+else is kept and can only be deactivated. Every deletion is written to the audit trail.
+- [ ] E.5.1 Create a product `SKU-DEL-<date>` (no stock). Row **…** → **Delete…** → the dialog says it is permanent → **Delete** → "… deleted"; the product is gone from every filter, including *All products*.
+- [ ] E.5.2 Tick the checkboxes of *Adalimumab 40 mg* and *Amoxil 500 mg* → a bar shows "2 products selected" → **Delete** → **Delete**. Result: "Nothing deleted, 2 kept", and each is listed with the reason, for example "Has batches, stock records, purchase orders, deliveries and stock movements. Deactivate it instead: records with history must be kept." Both are still in the list.
+- [ ] E.5.3 Mixed selection: create one more unused product, tick it together with *Amoxil* → **Delete** → "1 deleted, 1 kept"; only Amoxil is listed.
+- [ ] E.5.4 The header checkbox ticks every row on the page; ticking again clears them. **Clear selection** clears the bar. Changing a filter drops rows that are no longer shown from the selection.
+- [ ] E.5.5 **Categories** tab: tick the *Perf …* categories (left over from testing, no products) → **Delete** → all deleted. A category that still has products, such as *Vaccines*, is kept with "Has products."
+- [ ] E.5.6 **Audit trail** → Action "deleted" → one entry per deleted record (for example `PRODUCT_DELETED`), showing who deleted it and the old values.
 
 ---
 
@@ -455,6 +464,9 @@ temperature zone, which tells the cold chain what range to expect.
 - [ ] F.6 **New warehouse** `WH-T<date>` "Test Site": the **Country** field is a list; choose *Germany* → saved; the card's address reads "Germany".
 - [ ] F.7 Select your new site → **Deactivate** → it disappears from *Active*. The status filter (*Active / Inactive / All*) shows it under *Inactive*, where **Reactivate** brings it back.
 - [ ] F.8 **Deactivate** WH-BOS (holds stock) → refused: "Warehouse still holds stock; transfer it out first."
+- [ ] F.9 Create a location `DEL-<date>` in WH-BOS → row **…** → **Delete…** → deleted. (Location actions are in the **…** menu.)
+- [ ] F.10 Tick two WH-BOS locations that hold stock → **Delete** → both kept, each with the reason (stock records, stock movements, temperature readings and so on).
+- [ ] F.11 Create a warehouse `WH-DEL<date>` with one location → select its card → **Delete** → the warehouse and its location are deleted. On WH-BOS, **Delete** → kept, with the reason.
 
 ---
 
@@ -486,6 +498,11 @@ qualify (approve) them. Suspending a supplier stops new orders without deleting 
 - [ ] G.4.3 Back as `qa@`: **Reactivate** with a reason → *Active*; it appears in the purchase order supplier list again.
 - [ ] G.4.4 As `procurement@`: **Deactivate** the same supplier with a reason → it leaves the Active list (filter *Inactive* to see it). Deactivating keeps its history; nothing is deleted.
 
+### G.5 Delete unused suppliers (`procurement@`)
+- [ ] G.5.1 Create a supplier `SUP-DEL-<date>` → row menu → **Delete…** → deleted.
+- [ ] G.5.2 Tick *Andes* and your new test supplier from G.2 (if it has no purchase orders) → **Delete** → the unused one is deleted; Andes is kept with "Has purchase orders and batches."
+- [ ] G.5.3 As `qa@` (may qualify, not manage, suppliers): no checkboxes and no **Delete…**.
+
 ---
 
 ## H. Purchase orders
@@ -509,7 +526,7 @@ for example `PO-T<date>-1`.
 
 ### H.3 Submit and approve
 - [ ] H.3.1 `procurement@`: **Submit** your draft → *Pending approval*; lines can no longer be edited.
-- [ ] H.3.2 **The author cannot approve.** Procurement officers cannot approve at all, so test this with someone who can: as `owner@`, create and submit a small purchase order of your own, then open it → **Approve** and **Reject** are **greyed out**; hovering Approve shows "You created this PO: another person must approve it".
+- [ ] H.3.2 **The author cannot approve.** Procurement officers cannot approve at all, so test this with someone who can: as `owner@`, create and submit a small purchase order of your own, then open it → **Approve** and **Reject** are **greyed out**, and a note under the title says "You created this purchase order, so another person must approve or reject it".
 - [ ] H.3.3 As `manager@`: open the order from H.3.1 → **Approve** with a comment → *Approved*. **Receive goods** now appears for warehouse staff.
 - [ ] H.3.4 As `manager@`: open the owner's order from H.3.2 → **Reject** with a comment → *Rejected*; no buttons remain.
 - [ ] H.3.5 **Cancel before delivery.** As `procurement@`: on an approved order with nothing received (create, submit and have it approved if needed) → **Cancel PO** with a reason → *Cancelled*.
@@ -551,7 +568,7 @@ Part 2 step 2.3.
 ### I.4 Fail or reject a delivery (`qa@`)
 **What these mean:** a **Failed** inspection rejects the whole delivery (for example broken cold
 chain or wrong product); **Reject** throws out a delivery at any point before acceptance, with a reason.
-- [ ] I.4.1 Open the demo *Pending* amoxicillin delivery (Dublin) → **Inspect** → *Failed (reject receipt)* with an observation → the delivery becomes *Rejected*; no batch or stock is created.
+- [ ] I.4.1 Open a *Pending* delivery (the demo amoxicillin one in Dublin, or log a new one on any approved order as in H.4.1) → **Inspect** → *Failed (reject receipt)* with an observation → the delivery becomes *Rejected*; no batch or stock is created.
 - [ ] I.4.2 Open the demo *Inspected* adalimumab delivery (100 units, conditional) → **Reject** with a reason → *Rejected*.
 
 ---
@@ -677,6 +694,7 @@ there until someone investigates.
 **Before you start:** sign in as the person named in each sub-section. Open **Cold chain**.
 
 ### N.1 Excursions (`compliance@`)
+- [ ] N.1.0 The status filter's first option, *Open or investigating*, lists exactly as many as the dashboard's **Open excursions** tile.
 - [ ] N.1.1 Four demo excursions: *Open* critical (WH-DUB / C-REF-02, still ongoing), *Investigating* (WH-BOS / F-FRZ-02), *Resolved* (WH-RTP / C-REF-04), *Closed* (WH-RTP / C-REF-03). Filter by status and severity.
 - [ ] N.1.2 Open the critical one → a chart of the readings, the allowed range, the peak and how long it lasted.
 - [ ] N.1.3 **Start investigation** with notes (at least 5 characters) → *Investigating*.

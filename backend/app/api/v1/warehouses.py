@@ -15,7 +15,7 @@ from app.core.exceptions import DomainError, DuplicateRequest, ResourceNotFound
 from app.models.inventory import Inventory, StockMovement
 from app.models.user import User
 from app.models.warehouse import StorageLocation, Warehouse
-from app.schemas.common import PaginatedResponse
+from app.schemas.common import BulkDeleteRequest, BulkDeleteResult, PaginatedResponse
 from app.schemas.inventory import InventoryRead, StockMovementRead
 from app.schemas.warehouse import (
     StorageLocationCreate,
@@ -25,6 +25,7 @@ from app.schemas.warehouse import (
     WarehouseRead,
     WarehouseUpdate,
 )
+from app.services import deletion_service
 from app.services.ledger_service import LedgerService
 
 router = APIRouter(prefix="/warehouses", tags=["Warehouses & Locations"])
@@ -524,4 +525,38 @@ async def location_inventory(
                 )
             )
         ).scalars()
+    )
+
+
+@router.post(
+    "/delete",
+    response_model=BulkDeleteResult,
+    summary="Delete unused warehouses permanently",
+    description="Deletes each warehouse that nothing refers to yet. Anything with history is "
+    "skipped with the reason (deactivate it instead). Recorded in the audit ledger.",
+)
+async def delete_warehouses(
+    payload: BulkDeleteRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = require("warehouse.manage"),
+) -> BulkDeleteResult:
+    return await deletion_service.bulk_delete(
+        db, current_user, payload.ids, deletion_service.WAREHOUSE
+    )
+
+
+@router.post(
+    "/locations/delete",
+    response_model=BulkDeleteResult,
+    summary="Delete unused storage locations permanently",
+    description="Deletes each storage location that nothing refers to yet. Anything with history is "
+    "skipped with the reason (deactivate it instead). Recorded in the audit ledger.",
+)
+async def delete_locations(
+    payload: BulkDeleteRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = require("warehouse.manage"),
+) -> BulkDeleteResult:
+    return await deletion_service.bulk_delete(
+        db, current_user, payload.ids, deletion_service.LOCATION
     )

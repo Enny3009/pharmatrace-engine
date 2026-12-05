@@ -90,8 +90,8 @@ export function SignatureDialog({
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           <div className="rounded-md border bg-muted/50 px-3 py-2 text-sm">
-            Signing as <strong>{me ? `${me.first_name} ${me.last_name}` : "…"}</strong> ({me?.email}). Your name, the
-            meaning, the time and a hash of the record are bound into the signature.
+            Signing as <strong>{me ? `${me.first_name} ${me.last_name}` : "…"}</strong> ({me?.email}). Your name, the meaning, the time and
+            a hash of the record are bound into the signature.
           </div>
           {error && (
             <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -160,18 +160,24 @@ export function ReasonDialog({
 }) {
   const [text, setText] = React.useState("");
   const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
   React.useEffect(() => {
-    if (open) setText("");
+    if (open) {
+      setText("");
+      setError(null);
+    }
   }, [open]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setError(null);
     try {
       await onConfirm(text.trim());
       onOpenChange(false);
-    } catch {
-      /* the global mutation handler shows the error toast */
+    } catch (err) {
+      // Keep the dialog open and say why: the server's refusal is the useful part.
+      setError(errorText(err));
     } finally {
       setBusy(false);
     }
@@ -188,6 +194,11 @@ export function ReasonDialog({
           <Field label={label} htmlFor="reason-text" hint={optional ? "Optional" : "Required, at least 3 characters"}>
             <Textarea id="reason-text" value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
+          {error && (
+            <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              {error}
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

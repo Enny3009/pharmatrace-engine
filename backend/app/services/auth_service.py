@@ -22,7 +22,12 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.core.exceptions import AuthenticationFailed, DomainError
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import (
+    create_access_token,
+    hash_password,
+    hash_password_async,
+    verify_password_async,
+)
 from app.models.session import PasswordResetToken, RefreshToken
 from app.models.user import User
 from app.services.ledger_service import LedgerService
@@ -114,7 +119,7 @@ class AuthService:
 
         invalid = AuthenticationFailed("Invalid email or password.", code="INVALID_CREDENTIALS")
         if not candidates:
-            verify_password(password, _DUMMY_HASH)  # equalize timing for unknown emails
+            await verify_password_async(password, _DUMMY_HASH)  # equalize timing for unknown emails
             raise invalid
 
         now = _now()
@@ -123,7 +128,7 @@ class AuthService:
         for user in candidates:
             if user.locked_until and user.locked_until > now:
                 continue
-            if verify_password(password, user.password_hash):
+            if await verify_password_async(password, user.password_hash):
                 matched = user
                 break
 
@@ -252,8 +257,8 @@ class AuthService:
 
     # ------------------------------------------------------------------ passwords
     @staticmethod
-    def _validate_new_password(user: User, new_password: str) -> None:
-        if verify_password(new_password, user.password_hash):
+    async def _validate_new_password(user: User, new_password: str) -> None:
+        if await verify_password_async(new_password, user.password_hash):
             raise DomainError(
                 "New password must differ from the current one.", code="PASSWORD_REUSE"
             )
@@ -263,10 +268,10 @@ class AuthService:
 
     @classmethod
     async def change_password(cls, db: AsyncSession, user: User, current: str, new: str) -> None:
-        if not verify_password(current, user.password_hash):
+        if not await verify_password_async(current, user.password_hash):
             raise AuthenticationFailed("Current password is incorrect.", code="INVALID_CREDENTIALS")
-        cls._validate_new_password(user, new)
-        user.password_hash = hash_password(new)
+        await cls._validate_new_password(user, new)
+        user.password_hash = await hash_password_async(new)
         user.password_changed_at = _now()
         await cls.revoke_all_sessions(db, user)
         await LedgerService.record(
@@ -356,9 +361,9 @@ class AuthService:
                 select(User).where(User.id == row.user_id).options(selectinload(User.role))
             )
         ).scalar_one()
-        cls._validate_new_password(user, new_password)
+        await cls._validate_new_password(user, new_password)
         row.used_at = _now()
-        user.password_hash = hash_password(new_password)
+        user.password_hash = await hash_password_async(new_password)
         user.password_changed_at = _now()
         user.failed_login_attempts = 0
         user.locked_until = None

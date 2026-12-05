@@ -48,4 +48,32 @@ describe("DialogContent unsaved-changes guard", () => {
     await userEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("starts fresh when reopened after discarding", async () => {
+    function Reopen() {
+      const [open, setOpen] = React.useState(true);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent>
+              <DialogTitle>New product</DialogTitle>
+              <DialogDescription>Form</DialogDescription>
+              <input aria-label="Name" />
+            </DialogContent>
+          </Dialog>
+        </>
+      );
+    }
+    render(<Reopen />);
+    await userEvent.type(screen.getByLabelText("Name"), "Paracetamol");
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+  });
 });

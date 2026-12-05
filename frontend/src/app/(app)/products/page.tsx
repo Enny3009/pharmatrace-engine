@@ -1,10 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Snowflake } from "lucide-react";
+import { MoreHorizontal, Plus, Snowflake } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { DeleteDialog, type DeleteTarget, SelectCheckbox, SelectionBar, useSelection } from "@/components/app/bulk-delete";
 import { ReasonDialog } from "@/components/app/dialogs";
 import { PageHeader } from "@/components/app/shell";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -13,7 +14,16 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FilterBar, FilterSelect, SearchInput } from "@/components/ui/filter-bar";
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/menus";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { Can, useCan } from "@/lib/auth";
@@ -272,6 +282,7 @@ function ProductsTab({
   const canManage = useCan("product.manage");
   const [form, setForm] = useState<{ open: boolean; product: Product | null }>({ open: false, product: null });
   const [deactivating, setDeactivating] = useState<Product | null>(null);
+  const [deleting, setDeleting] = useState<DeleteTarget[] | null>(null);
   const list = useQuery({
     queryKey: ["products", f.search, f.status, f.category_id, f.storage_type, f.page],
     queryFn: () =>
@@ -292,6 +303,8 @@ function ProductsTab({
         }),
       ),
   });
+  const sel = useSelection(list.data?.items.map((p) => p.id) ?? []);
+  const target = (p: Product): DeleteTarget => ({ id: p.id, label: `${p.name} (${p.sku})` });
   const catName = (id: string | null | undefined) => (id ? (categories.data?.find((c) => c.id === id)?.name ?? "-") : "-");
   const reactivate = useMutation({
     mutationFn: (p: Product) => unwrap(api.POST("/api/v1/products/{product_id}/reactivate", { params: { path: { product_id: p.id } } })),
@@ -342,9 +355,27 @@ function ProductsTab({
         <EmptyState title="No products" />
       ) : (
         <>
+          {canManage && (
+            <SelectionBar
+              count={sel.selected.length}
+              noun={sel.selected.length === 1 ? "product" : "products"}
+              onClear={sel.clear}
+              onDelete={() => setDeleting(list.data!.items.filter((p) => sel.has(p.id)).map(target))}
+            />
+          )}
           <Table>
             <THead>
               <TR>
+                {canManage && (
+                  <TH className="w-10">
+                    <SelectCheckbox
+                      checked={sel.all}
+                      indeterminate={sel.some}
+                      onChange={sel.toggleAll}
+                      label="Select all products on this page"
+                    />
+                  </TH>
+                )}
                 <TH>SKU</TH>
                 <TH>Product</TH>
                 <TH>Form</TH>
@@ -357,7 +388,12 @@ function ProductsTab({
             </THead>
             <TBody>
               {list.data.items.map((p) => (
-                <TR key={p.id}>
+                <TR key={p.id} className={sel.has(p.id) ? "bg-primary/5" : undefined}>
+                  {canManage && (
+                    <TD>
+                      <SelectCheckbox checked={sel.has(p.id)} onChange={() => sel.toggle(p.id)} label={`Select ${p.name}`} />
+                    </TD>
+                  )}
                   <TD className="whitespace-nowrap font-mono text-xs">{p.sku}</TD>
                   <TD>
                     <span className="font-medium">{p.name}</span>
@@ -379,20 +415,27 @@ function ProductsTab({
                   </TD>
                   <TD className="whitespace-nowrap text-right">
                     {canManage && (
-                      <>
-                        <Button size="sm" variant="ghost" onClick={() => setForm({ open: true, product: p })}>
-                          Edit
-                        </Button>
-                        {p.status === "ACTIVE" ? (
-                          <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDeactivating(p)}>
-                            Deactivate
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={`Actions for ${p.name}`}>
+                            <MoreHorizontal />
                           </Button>
-                        ) : (
-                          <Button size="sm" variant="ghost" disabled={reactivate.isPending} onClick={() => reactivate.mutate(p)}>
-                            Reactivate
-                          </Button>
-                        )}
-                      </>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setForm({ open: true, product: p })}>Edit</DropdownMenuItem>
+                          {p.status === "ACTIVE" ? (
+                            <DropdownMenuItem onSelect={() => setDeactivating(p)}>Deactivate</DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem disabled={reactivate.isPending} onSelect={() => reactivate.mutate(p)}>
+                              Reactivate
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-destructive" onSelect={() => setDeleting([target(p)])}>
+                            Delete…
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
                   </TD>
                 </TR>
@@ -408,6 +451,14 @@ function ProductsTab({
           />
         </>
       )}
+      <DeleteDialog
+        targets={deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        path="/api/v1/products/delete"
+        noun={{ one: "product", many: "products" }}
+        invalidate={[["products"]]}
+        onDeleted={sel.clear}
+      />
       <ProductForm product={form.product} open={form.open} onOpenChange={(o) => setForm((s) => ({ ...s, open: o }))} />
       <ReasonDialog
         open={!!deactivating}
@@ -431,6 +482,9 @@ function CategoriesTab() {
   const qc = useQueryClient();
   const categories = useCategories(true);
   const [editing, setEditing] = useState<Category | "new" | null>(null);
+  const [deleting, setDeleting] = useState<DeleteTarget[] | null>(null);
+  const canManageCategories = useCan("product.manage");
+  const csel = useSelection(categories.data?.map((c) => c.id) ?? []);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   useEffect(() => {
@@ -490,42 +544,79 @@ function CategoriesTab() {
       ) : !categories.data?.length ? (
         <EmptyState title="No categories" />
       ) : (
-        <Table>
-          <THead>
-            <TR>
-              <TH>Name</TH>
-              <TH>Description</TH>
-              <TH>Status</TH>
-              <TH />
-            </TR>
-          </THead>
-          <TBody>
-            {categories.data.map((c) => (
-              <TR key={c.id}>
-                <TD className="font-medium">{c.name}</TD>
-                <TD className="text-sm text-muted-foreground">{c.description ?? "-"}</TD>
-                <TD>{c.status === "ACTIVE" ? <Badge tone="success">Active</Badge> : <Badge>Inactive</Badge>}</TD>
-                <TD className="text-right">
-                  <Can perm="product.manage">
-                    <Button size="sm" variant="ghost" onClick={() => setEditing(c)}>
-                      Edit
-                    </Button>
-                    {c.status === "ACTIVE" ? (
-                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove.mutate(c)}>
-                        Deactivate
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="ghost" disabled={reactivate.isPending} onClick={() => reactivate.mutate(c)}>
-                        Reactivate
-                      </Button>
-                    )}
-                  </Can>
-                </TD>
+        <>
+          {canManageCategories && (
+            <SelectionBar
+              count={csel.selected.length}
+              noun={csel.selected.length === 1 ? "category" : "categories"}
+              onClear={csel.clear}
+              onDelete={() => setDeleting(categories.data!.filter((c) => csel.has(c.id)).map((c) => ({ id: c.id, label: c.name })))}
+            />
+          )}
+          <Table>
+            <THead>
+              <TR>
+                {canManageCategories && (
+                  <TH className="w-10">
+                    <SelectCheckbox checked={csel.all} indeterminate={csel.some} onChange={csel.toggleAll} label="Select all categories" />
+                  </TH>
+                )}
+                <TH>Name</TH>
+                <TH>Description</TH>
+                <TH>Status</TH>
+                <TH />
               </TR>
-            ))}
-          </TBody>
-        </Table>
+            </THead>
+            <TBody>
+              {categories.data.map((c) => (
+                <TR key={c.id} className={csel.has(c.id) ? "bg-primary/5" : undefined}>
+                  {canManageCategories && (
+                    <TD>
+                      <SelectCheckbox checked={csel.has(c.id)} onChange={() => csel.toggle(c.id)} label={`Select ${c.name}`} />
+                    </TD>
+                  )}
+                  <TD className="font-medium">{c.name}</TD>
+                  <TD className="text-sm text-muted-foreground">{c.description ?? "-"}</TD>
+                  <TD>{c.status === "ACTIVE" ? <Badge tone="success">Active</Badge> : <Badge>Inactive</Badge>}</TD>
+                  <TD className="text-right">
+                    <Can perm="product.manage">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" aria-label={`Actions for ${c.name}`}>
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onSelect={() => setEditing(c)}>Edit</DropdownMenuItem>
+                          {c.status === "ACTIVE" ? (
+                            <DropdownMenuItem onSelect={() => remove.mutate(c)}>Deactivate</DropdownMenuItem>
+                          ) : (
+                            <DropdownMenuItem disabled={reactivate.isPending} onSelect={() => reactivate.mutate(c)}>
+                              Reactivate
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-destructive" onSelect={() => setDeleting([{ id: c.id, label: c.name }])}>
+                            Delete…
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </Can>
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </>
       )}
+      <DeleteDialog
+        targets={deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        path="/api/v1/product-categories/delete"
+        noun={{ one: "category", many: "categories" }}
+        invalidate={[["categories"]]}
+        onDeleted={csel.clear}
+      />
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent>
           <form

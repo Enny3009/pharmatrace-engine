@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.exceptions import DuplicateRequest
 from app.core.permissions import provision_default_roles
-from app.core.security import hash_password
+from app.core.security import hash_password_async
 from app.models.organization import Organization
 from app.models.user import Role, RolePermission, User
 from app.schemas.auth import (
@@ -106,7 +106,7 @@ async def register_tenant(
         organization_id=org.id,
         role_id=roles["OWNER"].id,
         email=payload.admin_email.lower().strip(),
-        password_hash=hash_password(payload.admin_password),
+        password_hash=await hash_password_async(payload.admin_password),
         first_name=payload.admin_first_name,
         last_name=payload.admin_last_name,
         is_active=True,

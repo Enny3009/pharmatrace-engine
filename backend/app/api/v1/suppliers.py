@@ -15,9 +15,15 @@ from app.core.state_machine import transition
 from app.models.purchase_order import PurchaseOrder
 from app.models.supplier import Supplier
 from app.models.user import User
-from app.schemas.common import OptionalCommentRequest, PaginatedResponse
+from app.schemas.common import (
+    BulkDeleteRequest,
+    BulkDeleteResult,
+    OptionalCommentRequest,
+    PaginatedResponse,
+)
 from app.schemas.purchase_order import PORead
 from app.schemas.supplier import SupplierCreate, SupplierRead, SupplierStatusChange, SupplierUpdate
+from app.services import deletion_service
 from app.services.ledger_service import LedgerService
 
 router = APIRouter(prefix="/suppliers", tags=["Suppliers & Vendor Qualification"])
@@ -294,4 +300,21 @@ async def supplier_purchase_orders(
         PORead,
         sortable={"created_at": PurchaseOrder.created_at},
         default_sort=PurchaseOrder.created_at,
+    )
+
+
+@router.post(
+    "/delete",
+    response_model=BulkDeleteResult,
+    summary="Delete unused suppliers permanently",
+    description="Deletes each supplier that nothing refers to yet. Anything with history is "
+    "skipped with the reason (deactivate it instead). Recorded in the audit ledger.",
+)
+async def delete_suppliers(
+    payload: BulkDeleteRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = require("supplier.manage"),
+) -> BulkDeleteResult:
+    return await deletion_service.bulk_delete(
+        db, current_user, payload.ids, deletion_service.SUPPLIER
     )

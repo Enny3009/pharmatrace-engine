@@ -5,6 +5,7 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { DeleteDialog, type DeleteTarget, SelectCheckbox, SelectionBar, useSelection } from "@/components/app/bulk-delete";
 import { ReasonDialog } from "@/components/app/dialogs";
 import { PageHeader } from "@/components/app/shell";
 import { StatusBadge } from "@/components/ui/badge";
@@ -66,7 +67,8 @@ function SupplierForm({ supplier, open, onOpenChange }: { supplier: Supplier | n
   const bind = (k: keyof typeof EMPTY) => ({
     id: `sup-${k}`,
     value: form[k],
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setForm({ ...form, [k]: e.target.value }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+      setForm({ ...form, [k]: e.target.value }),
   });
 
   return (
@@ -149,6 +151,7 @@ function SuppliersView() {
   const [pending, setPending] = useState<{ s: Supplier; a: Action } | null>(null);
   const canManage = useCan("supplier.manage");
   const canApprove = useCan("supplier.approve");
+  const [deleting, setDeleting] = useState<DeleteTarget[] | null>(null);
 
   const list = useQuery({
     queryKey: ["suppliers", "list", f],
@@ -169,6 +172,9 @@ function SuppliersView() {
         }),
       ),
   });
+
+  const sel = useSelection(list.data?.items.map((s) => s.id) ?? []);
+  const target = (s: Supplier): DeleteTarget => ({ id: s.id, label: `${s.name} (${s.supplier_code})` });
 
   async function run(s: Supplier, a: Action, text: string) {
     const path = { params: { path: { supplier_id: s.id } } };
@@ -232,9 +238,27 @@ function SuppliersView() {
             <EmptyState title="No suppliers" />
           ) : (
             <>
+              {canManage && (
+                <SelectionBar
+                  count={sel.selected.length}
+                  noun={sel.selected.length === 1 ? "supplier" : "suppliers"}
+                  onClear={sel.clear}
+                  onDelete={() => setDeleting(list.data!.items.filter((s) => sel.has(s.id)).map(target))}
+                />
+              )}
               <Table>
                 <THead>
                   <TR>
+                    {canManage && (
+                      <TH className="w-10">
+                        <SelectCheckbox
+                          checked={sel.all}
+                          indeterminate={sel.some}
+                          onChange={sel.toggleAll}
+                          label="Select all suppliers on this page"
+                        />
+                      </TH>
+                    )}
                     <TH>Code</TH>
                     <TH>Name</TH>
                     <TH>Country</TH>
@@ -253,11 +277,20 @@ function SuppliersView() {
                       ["review", canApprove && (c === "PENDING" || c === "REJECTED")],
                       ["approve", canApprove && (c === "PENDING" || c === "UNDER_REVIEW")],
                       ["reject", canApprove && (c === "PENDING" || c === "UNDER_REVIEW")],
-                      ["suspend", canManage && s.status === "ACTIVE"],
-                      ["reactivate", canManage && (s.status === "SUSPENDED" || s.status === "INACTIVE")],
+                      // Suspension is a quality decision (supplier.approve), as the API enforces.
+                      ["suspend", canApprove && s.status === "ACTIVE"],
+                      ["reactivate", canApprove && (s.status === "SUSPENDED" || s.status === "INACTIVE")],
                     ];
+                    const allowed = items.filter(([, ok]) => ok).map(([a]) => a);
+                    const canDeactivate = canManage && s.status !== "INACTIVE";
+                    const hasActions = canManage || allowed.length > 0;
                     return (
-                      <TR key={s.id}>
+                      <TR key={s.id} className={sel.has(s.id) ? "bg-primary/5" : undefined}>
+                        {canManage && (
+                          <TD>
+                            <SelectCheckbox checked={sel.has(s.id)} onChange={() => sel.toggle(s.id)} label={`Select ${s.name}`} />
+                          </TD>
+                        )}
                         <TD className="font-mono text-xs">{s.supplier_code}</TD>
                         <TD className="font-medium">{s.name}</TD>
                         <TD className="whitespace-nowrap">{countryName(s.country) || "-"}</TD>
@@ -273,7 +306,7 @@ function SuppliersView() {
                         </TD>
                         <TD className="text-xs text-muted-foreground">{date(s.created_at)}</TD>
                         <TD className="text-right">
-                          {(canManage || canApprove) && (
+                          {hasActions && (
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="icon" aria-label={`Actions for ${s.name}`}>
@@ -282,18 +315,19 @@ function SuppliersView() {
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 {canManage && <DropdownMenuItem onSelect={() => setEditing(s)}>Edit details</DropdownMenuItem>}
-                                {items
-                                  .filter(([, ok]) => ok)
-                                  .map(([a]) => (
-                                    <DropdownMenuItem key={a} onSelect={() => setPending({ s, a })}>
-                                      {ACTION_COPY[a].title}
-                                    </DropdownMenuItem>
-                                  ))}
-                                {canManage && s.status !== "INACTIVE" && (
+                                {allowed.map((a) => (
+                                  <DropdownMenuItem key={a} onSelect={() => setPending({ s, a })}>
+                                    {ACTION_COPY[a].title}
+                                  </DropdownMenuItem>
+                                ))}
+                                {canManage && (
                                   <>
                                     <DropdownMenuSeparator />
-                                    <DropdownMenuItem className="text-destructive" onSelect={() => setPending({ s, a: "delete" })}>
-                                      Deactivate
+                                    {canDeactivate && (
+                                      <DropdownMenuItem onSelect={() => setPending({ s, a: "delete" })}>Deactivate</DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuItem className="text-destructive" onSelect={() => setDeleting([target(s)])}>
+                                      Delete…
                                     </DropdownMenuItem>
                                   </>
                                 )}
@@ -318,6 +352,14 @@ function SuppliersView() {
         </CardContent>
       </Card>
 
+      <DeleteDialog
+        targets={deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        path="/api/v1/suppliers/delete"
+        noun={{ one: "supplier", many: "suppliers" }}
+        invalidate={[["suppliers"]]}
+        onDeleted={sel.clear}
+      />
       <SupplierForm supplier={editing} open={creating || !!editing} onOpenChange={(o) => !o && (setCreating(false), setEditing(null))} />
       {pending && cfg && (
         <ReasonDialog

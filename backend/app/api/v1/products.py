@@ -16,9 +16,10 @@ from app.models.product import Product, ProductCategory
 from app.models.purchase_order import PurchaseOrder, PurchaseOrderItem
 from app.models.user import User
 from app.schemas.batch import BatchRead
-from app.schemas.common import PaginatedResponse
+from app.schemas.common import BulkDeleteRequest, BulkDeleteResult, PaginatedResponse
 from app.schemas.inventory import InventoryRead
 from app.schemas.product import ProductCreate, ProductRead, ProductUpdate
+from app.services import deletion_service
 from app.services.ledger_service import LedgerService
 
 router = APIRouter(prefix="/products", tags=["Product Catalog"])
@@ -307,4 +308,21 @@ async def product_inventory(
         InventoryRead,
         sortable={"quantity_available": Inventory.quantity_available},
         default_sort=Inventory.created_at,
+    )
+
+
+@router.post(
+    "/delete",
+    response_model=BulkDeleteResult,
+    summary="Delete unused products permanently",
+    description="Deletes each product that nothing refers to yet. Anything with history is "
+    "skipped with the reason (deactivate it instead). Recorded in the audit ledger.",
+)
+async def delete_products(
+    payload: BulkDeleteRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = require("product.manage"),
+) -> BulkDeleteResult:
+    return await deletion_service.bulk_delete(
+        db, current_user, payload.ids, deletion_service.PRODUCT
     )

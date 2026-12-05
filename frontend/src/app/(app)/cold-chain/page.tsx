@@ -3,9 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeyRound, Plus, Thermometer } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
+import { TemperatureChart } from "@/components/app/chart";
 import { PageHeader } from "@/components/app/shell";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -109,23 +109,7 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
             </div>
             <div className="h-56">
               {data.length ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={data} margin={{ left: -10, right: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <ReferenceLine y={Number(e.allowed_maximum)} stroke="var(--destructive)" strokeDasharray="4 4" />
-                    <ReferenceLine y={Number(e.allowed_minimum)} stroke="var(--info)" strokeDasharray="4 4" />
-                    <XAxis dataKey="t" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} minTickGap={40} />
-                    <YAxis unit="°" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} domain={["auto", "auto"]} />
-                    <Tooltip
-                      contentStyle={{
-                        background: "var(--card)",
-                        border: "1px solid var(--border)",
-                        borderRadius: 8,
-                      }}
-                    />
-                    <Line type="monotone" dataKey="temp" name="°C" stroke="var(--primary)" strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
+                <TemperatureChart data={data} min={Number(e.allowed_minimum)} max={Number(e.allowed_maximum)} />
               ) : (
                 <EmptyState title="No readings linked" />
               )}
@@ -227,6 +211,7 @@ function ExcursionsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof
       <FilterBar className="px-5 pb-3" isFiltered={Boolean(f.status || f.severity)} onClear={() => set({ status: "", severity: "" })}>
         <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
           <option value="">Any status</option>
+          <option value="OPEN,INVESTIGATING">Open or investigating</option>
           {["OPEN", "INVESTIGATING", "RESOLVED", "CLOSED"].map((s) => (
             <option key={s} value={s}>
               {humanize(s)}
@@ -738,21 +723,7 @@ function ReadingsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof D
       </div>
       {f.location_id && chart.length > 0 && (
         <div className="h-64 px-5 pb-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chart} margin={{ left: -10, right: 10 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-              <XAxis dataKey="t" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} minTickGap={50} />
-              <YAxis unit="°" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} domain={["auto", "auto"]} />
-              <Tooltip
-                contentStyle={{
-                  background: "var(--card)",
-                  border: "1px solid var(--border)",
-                  borderRadius: 8,
-                }}
-              />
-              <Line type="monotone" dataKey="temp" name="°C" stroke="var(--primary)" dot={false} strokeWidth={2} />
-            </LineChart>
-          </ResponsiveContainer>
+          <TemperatureChart data={chart} />
         </div>
       )}
       {readings.isLoading ? (
@@ -805,7 +776,10 @@ function ColdChainView() {
   const [f, set] = useUrlState(DEFAULTS);
   return (
     <>
-      <PageHeader title="Cold chain" description="Temperature monitoring for every storage location, investigation of out-of-range readings, and sensor setup." />
+      <PageHeader
+        title="Cold chain"
+        description="Temperature monitoring for every storage location, investigation of out-of-range readings, and sensor setup."
+      />
       <Card>
         <CardHeader>
           <Tabs value={f.tab} onValueChange={(v) => set({ tab: v })}>

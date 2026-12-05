@@ -14,6 +14,21 @@ const field =
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, type, ...props }, ref) => {
     const [visible, setVisible] = React.useState(false);
+    if (type === "number") {
+      // Scrolling the page while a number box has focus would otherwise change its value silently.
+      return (
+        <input
+          ref={ref}
+          type="number"
+          className={cn(field, "h-9 py-1", className)}
+          {...props}
+          onWheel={(e) => {
+            e.currentTarget.blur();
+            props.onWheel?.(e);
+          }}
+        />
+      );
+    }
     if (type !== "password") {
       return <input ref={ref} type={type} className={cn(field, "h-9 py-1", className)} {...props} />;
     }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MapPin, Plus, Snowflake, Warehouse as WarehouseIcon } from "lucide-react";
+import { MapPin, MoreHorizontal, Plus, Snowflake, Trash2, Warehouse as WarehouseIcon } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { DeleteDialog, type DeleteTarget, SelectCheckbox, SelectionBar, useSelection } from "@/components/app/bulk-delete";
 import { PageHeader } from "@/components/app/shell";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea, CountrySelect } from "@/components/ui/form-controls";
 import { FilterSelect } from "@/components/ui/filter-bar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Skeleton, TBody, TD, TH, THead, TR, Table } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { useCan } from "@/lib/auth";
@@ -304,6 +306,7 @@ function LocationsPanel({ warehouse }: { warehouse: Warehouse }) {
     open: boolean;
     location: Location | null;
   }>({ open: false, location: null });
+  const [deleting, setDeleting] = useState<DeleteTarget[] | null>(null);
   const locations = useQuery({
     queryKey: ["locations", warehouse.id],
     queryFn: () =>
@@ -329,6 +332,7 @@ function LocationsPanel({ warehouse }: { warehouse: Warehouse }) {
       void qc.invalidateQueries({ queryKey: ["lookup", "warehouses"] });
     },
   });
+  const sel = useSelection(locations.data?.map((l) => l.id) ?? []);
   const restore = useMutation({
     mutationFn: (l: Location) =>
       unwrap(
@@ -366,57 +370,98 @@ function LocationsPanel({ warehouse }: { warehouse: Warehouse }) {
         ) : !locations.data?.length ? (
           <EmptyState title="No storage locations" icon={MapPin} />
         ) : (
-          <Table>
-            <THead>
-              <TR>
-                <TH>Code</TH>
-                <TH>Zone / shelf / bin</TH>
-                <TH>Temperature zone</TH>
-                <TH className="text-right">Capacity</TH>
-                <TH>Status</TH>
-                <TH />
-              </TR>
-            </THead>
-            <TBody>
-              {locations.data.map((l) => (
-                <TR key={l.id} className={cn(l.status !== "ACTIVE" && "opacity-60")}>
-                  <TD>
-                    <span className="font-mono text-sm">{l.code}</span>
-                    {l.name && <span className="block text-xs text-muted-foreground">{l.name}</span>}
-                  </TD>
-                  <TD className="font-mono text-xs">
-                    {l.zone} / {l.shelf} / {l.bin}
-                  </TD>
-                  <TD>
-                    <Badge tone={l.temperature_zone === "AMBIENT_15_25C" ? "neutral" : "info"}>{humanize(l.temperature_zone)}</Badge>
-                  </TD>
-                  <TD className="text-right tabular">{qty(l.capacity, 0)}</TD>
-                  <TD>
-                    <StatusBadge status={l.status} />
-                  </TD>
-                  <TD className="whitespace-nowrap text-right">
-                    {canManage && l.status === "ACTIVE" && (
-                      <>
-                        <Button size="sm" variant="ghost" onClick={() => setForm({ open: true, location: l })}>
-                          Edit
-                        </Button>
-                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => retire.mutate(l)}>
-                          Deactivate
-                        </Button>
-                      </>
-                    )}
-                    {canManage && l.status !== "ACTIVE" && warehouse.status === "ACTIVE" && (
-                      <Button size="sm" variant="ghost" disabled={restore.isPending} onClick={() => restore.mutate(l)}>
-                        Reactivate
-                      </Button>
-                    )}
-                  </TD>
+          <>
+            {canManage && (
+              <div className="pt-3">
+                <SelectionBar
+                  count={sel.selected.length}
+                  noun={sel.selected.length === 1 ? "location" : "locations"}
+                  onClear={sel.clear}
+                  onDelete={() => setDeleting(locations.data!.filter((l) => sel.has(l.id)).map((l) => ({ id: l.id, label: l.code })))}
+                />
+              </div>
+            )}
+            <Table>
+              <THead>
+                <TR>
+                  {canManage && (
+                    <TH className="w-10">
+                      <SelectCheckbox checked={sel.all} indeterminate={sel.some} onChange={sel.toggleAll} label="Select all locations" />
+                    </TH>
+                  )}
+                  <TH>Code</TH>
+                  <TH>Zone / shelf / bin</TH>
+                  <TH>Temperature zone</TH>
+                  <TH className="text-right">Capacity</TH>
+                  <TH>Status</TH>
+                  <TH />
                 </TR>
-              ))}
-            </TBody>
-          </Table>
+              </THead>
+              <TBody>
+                {locations.data.map((l) => (
+                  <TR key={l.id} className={cn(l.status !== "ACTIVE" && "opacity-60", sel.has(l.id) && "bg-primary/5")}>
+                    {canManage && (
+                      <TD>
+                        <SelectCheckbox checked={sel.has(l.id)} onChange={() => sel.toggle(l.id)} label={`Select ${l.code}`} />
+                      </TD>
+                    )}
+                    <TD>
+                      <span className="font-mono text-sm">{l.code}</span>
+                      {l.name && <span className="block text-xs text-muted-foreground">{l.name}</span>}
+                    </TD>
+                    <TD className="font-mono text-xs">
+                      {l.zone} / {l.shelf} / {l.bin}
+                    </TD>
+                    <TD>
+                      <Badge tone={l.temperature_zone === "AMBIENT_15_25C" ? "neutral" : "info"}>{humanize(l.temperature_zone)}</Badge>
+                    </TD>
+                    <TD className="text-right tabular">{qty(l.capacity, 0)}</TD>
+                    <TD>
+                      <StatusBadge status={l.status} />
+                    </TD>
+                    <TD className="whitespace-nowrap text-right">
+                      {canManage && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" aria-label={`Actions for ${l.code}`}>
+                              <MoreHorizontal />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {l.status === "ACTIVE" && (
+                              <>
+                                <DropdownMenuItem onSelect={() => setForm({ open: true, location: l })}>Edit</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => retire.mutate(l)}>Deactivate</DropdownMenuItem>
+                              </>
+                            )}
+                            {l.status !== "ACTIVE" && warehouse.status === "ACTIVE" && (
+                              <DropdownMenuItem disabled={restore.isPending} onSelect={() => restore.mutate(l)}>
+                                Reactivate
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem className="text-destructive" onSelect={() => setDeleting([{ id: l.id, label: l.code }])}>
+                              Delete…
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </>
         )}
       </CardContent>
+      <DeleteDialog
+        targets={deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        path="/api/v1/warehouses/locations/delete"
+        noun={{ one: "location", many: "locations" }}
+        invalidate={[["locations"], ["warehouses"], ["lookup", "warehouses"]]}
+        onDeleted={sel.clear}
+      />
       <LocationForm
         warehouseId={warehouse.id}
         location={form.location}
@@ -435,6 +480,7 @@ function WarehousesView() {
     open: boolean;
     warehouse: Warehouse | null;
   }>({ open: false, warehouse: null });
+  const [deleting, setDeleting] = useState<DeleteTarget[] | null>(null);
   const list = useQuery({
     queryKey: ["warehouses", f.status],
     queryFn: () =>
@@ -552,6 +598,17 @@ function WarehousesView() {
                       >
                         Reactivate
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleting([{ id: w.id, label: `${w.name} (${w.code})` }]);
+                        }}
+                      >
+                        <Trash2 /> Delete
+                      </Button>
                     </div>
                   )}
                   {canManage && selected?.id === w.id && w.status === "ACTIVE" && (
@@ -577,6 +634,18 @@ function WarehousesView() {
                       >
                         Deactivate
                       </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        aria-label={`Delete ${w.code}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleting([{ id: w.id, label: `${w.name} (${w.code})` }]);
+                        }}
+                      >
+                        <Trash2 />
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -586,6 +655,14 @@ function WarehousesView() {
           {selected && <LocationsPanel warehouse={selected} />}
         </div>
       )}
+      <DeleteDialog
+        targets={deleting}
+        onOpenChange={(o) => !o && setDeleting(null)}
+        path="/api/v1/warehouses/delete"
+        noun={{ one: "warehouse", many: "warehouses" }}
+        invalidate={[["warehouses"], ["locations"], ["lookup", "warehouses"]]}
+        onDeleted={() => set({ selected: "" })}
+      />
       <WarehouseForm warehouse={form.warehouse} open={form.open} onOpenChange={(o) => setForm((s) => ({ ...s, open: o }))} />
     </>
   );

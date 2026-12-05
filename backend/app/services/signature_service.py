@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.context import get_request_id
 from app.core.exceptions import AuthenticationFailed, DomainError
-from app.core.security import verify_password
+from app.core.security import verify_password_async
 from app.models.signature import ElectronicSignature
 from app.models.user import User
 from app.services.audit_service import AuditService
@@ -46,7 +46,7 @@ class SignatureService:
                 details={"provided": meaning},
                 status_code=409,
             )
-        if not verify_password(reauth_password, user.password_hash):
+        if not await verify_password_async(reauth_password, user.password_hash):
             await AuditService.append_audit_entry(
                 db=db,
                 organization_id=user.organization_id,

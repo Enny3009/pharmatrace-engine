@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Ban, BadgeCheck, FileDown, Lock, LockOpen, ShieldOff, Undo2 } from "lucide-react";
 import Link from "next/link";
 import { use, useState } from "react";
-import { CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 
 import { type SignaturePayload, SignatureDialog } from "@/components/app/dialogs";
@@ -17,6 +16,7 @@ import { EmptyState, ErrorState, Skeleton, TBody, TD, TH, THead, TR, Table } fro
 import { api, openPdf, unwrap } from "@/lib/api/client";
 import { toastError } from "@/lib/errors";
 import { useCan } from "@/lib/auth";
+import { TemperatureChart } from "@/components/app/chart";
 import { useLabels } from "@/lib/hooks";
 import { date, dateTime, daysUntil, humanize, qty, shortId } from "@/lib/utils";
 
@@ -79,7 +79,7 @@ const MOVEMENT_LABELS: Record<string, string> = {
   RELEASE: "Released from quarantine",
   RECALL: "Recalled",
   WRITE_OFF: "Written off",
-}
+};
 
 export default function BatchDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -106,6 +106,13 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
           params: { path: { id }, query: { limit: 100, sort_by: "recorded_at", sort_order: "desc" } },
         }),
       ),
+  });
+  // The product's storage range, so the chart shades what was allowed for this batch.
+  const productId = batch.data?.product_id;
+  const productRecord = useQuery({
+    queryKey: ["products", productId],
+    enabled: !!productId,
+    queryFn: () => unwrap(api.GET("/api/v1/products/{product_id}", { params: { path: { product_id: productId! } } })),
   });
   const certificate = useQuery({
     queryKey: ["certificates", id],
@@ -428,16 +435,11 @@ export default function BatchDetailPage({ params }: { params: Promise<{ id: stri
               {readings.length === 0 ? (
                 <EmptyState title="No readings recorded" />
               ) : (
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={readings} margin={{ left: -10, right: 10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                    <ReferenceArea y1={2} y2={8} fill="var(--success)" fillOpacity={0.08} />
-                    <XAxis dataKey="t" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} minTickGap={40} />
-                    <YAxis unit="°" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} />
-                    <Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8 }} />
-                    <Line type="monotone" dataKey="temp" name="°C" stroke="var(--primary)" dot={false} strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
+                <TemperatureChart
+                  data={readings}
+                  min={productRecord.data ? Number(productRecord.data.min_temperature) : null}
+                  max={productRecord.data ? Number(productRecord.data.max_temperature) : null}
+                />
               )}
             </CardContent>
           </Card>

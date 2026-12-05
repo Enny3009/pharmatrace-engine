@@ -47,6 +47,11 @@ def to_celsius(value: Decimal, unit: str) -> Decimal:
     return value
 
 
+
+def _num(value: object) -> str:
+    """2.00 -> "2", 14.10 -> "14.1": readable numbers in notes people will read."""
+    return f"{Decimal(str(value)).normalize():f}"
+
 class ExcursionService:
     @staticmethod
     def hash_api_key(api_key: str) -> str:
@@ -261,8 +266,8 @@ class ExcursionService:
                 batch.id,
                 actor_id=None,
                 reason=(
-                    f"Automatic cold-chain quarantine: {temperature} °C at {location.code} "
-                    f"(allowed {excursion.allowed_minimum}..{excursion.allowed_maximum} °C), excursion {excursion.id}"
+                    f"Automatic cold-chain quarantine: {_num(temperature)} °C at {location.code} "
+                    f"(allowed {_num(excursion.allowed_minimum)} to {_num(excursion.allowed_maximum)} °C)."
                 ),
             )
             quarantined.append(batch.batch_number)

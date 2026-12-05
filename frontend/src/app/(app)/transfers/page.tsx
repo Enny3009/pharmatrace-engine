@@ -126,14 +126,11 @@ function TransfersTable({
                   <StatusBadge status={t.status} />
                 </TD>
                 <TD className="text-right whitespace-nowrap">
-                  {t.status === "PENDING" && canApprove && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={mine}
-                      title={mine ? "Another person must approve your request" : undefined}
-                      onClick={() => onAction({ kind: "transfer-approve", id: t.id })}
-                    >
+                  {t.status === "PENDING" && canApprove && mine && (
+                    <span className="text-xs text-muted-foreground">Needs another person to approve</span>
+                  )}
+                  {t.status === "PENDING" && canApprove && !mine && (
+                    <Button size="sm" variant="outline" onClick={() => onAction({ kind: "transfer-approve", id: t.id })}>
                       <Check /> Approve
                     </Button>
                   )}
@@ -244,20 +241,17 @@ function AdjustmentsTable({
                   <StatusBadge status={a.status} />
                 </TD>
                 <TD className="text-right whitespace-nowrap">
-                  {a.status === "PENDING" && canApprove && (
+                  {a.status === "PENDING" && canApprove && mine && (
+                    <span className="text-xs text-muted-foreground">Needs another person to approve</span>
+                  )}
+                  {a.status === "PENDING" && canApprove && !mine && (
                     <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={mine}
-                        onClick={() => onAction({ kind: "adjustment-approve", id: a.id })}
-                      >
+                      <Button size="sm" variant="outline" onClick={() => onAction({ kind: "adjustment-approve", id: a.id })}>
                         <Check /> Approve
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        disabled={mine}
                         aria-label="Reject adjustment"
                         onClick={() => onAction({ kind: "adjustment-reject", id: a.id })}
                       >

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -32,6 +33,17 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         return _hasher.verify(hashed_password, plain_password)
     except (VerifyMismatchError, Exception):
         return False
+
+
+async def hash_password_async(plain_password: str) -> str:
+    """Argon2 is deliberately slow (64 MB, 3 passes). Run it in a worker thread so one sign-in
+    never stalls every other request on the event loop; argon2-cffi releases the GIL."""
+    return await asyncio.to_thread(hash_password, plain_password)
+
+
+async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
+    """Non-blocking verify_password for request handlers."""
+    return await asyncio.to_thread(verify_password, plain_password, hashed_password)
 
 
 def create_access_token(
