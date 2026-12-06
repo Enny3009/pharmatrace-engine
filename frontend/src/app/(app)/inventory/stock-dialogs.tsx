@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, Input, Select, Textarea } from "@/components/ui/form-controls";
 import { TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, idempotencyKey, unwrap } from "@/lib/api/client";
-import { useLocationOptions } from "@/lib/hooks";
+import { useLocationOptions, useUserName } from "@/lib/hooks";
 import { dateTime, humanize, qty, shortId } from "@/lib/utils";
 
 type Inventory = Schemas["InventoryRead"];
@@ -74,15 +74,22 @@ export function IssueDialog({ row, label, onClose }: { row: Inventory | null; la
           <DialogHeader>
             <DialogTitle>Issue stock</DialogTitle>
             <DialogDescription>
-              {label} · available <strong className="tabular">{qty(row?.quantity_available)}</strong> · version{" "}
-              {row?.version}
+              {label} · available <strong className="tabular">{qty(row?.quantity_available)}</strong> · version {row?.version}
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Quantity" htmlFor="issue-qty">
-              <Input id="issue-qty" type="number" min="0.0001" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+              <Input
+                id="issue-qty"
+                type="number"
+                min="0.0001"
+                step="any"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                required
+              />
             </Field>
-            <Field label="Purpose" htmlFor="issue-ref">
+            <Field required label="Purpose" htmlFor="issue-ref">
               <Select id="issue-ref" value={reference} onChange={(e) => setReference(e.target.value)}>
                 <option value="DISPATCH">Dispatch</option>
                 <option value="BATCH_ALLOCATION">Formulation / batch allocation</option>
@@ -123,9 +130,7 @@ export function CountDialog({ row, label, onClose }: { row: Inventory | null; la
     mutationFn: () =>
       unwrap(api.POST("/api/v1/inventory/adjustments", { body: { inventory_id: row!.id, actual_quantity: counted, reason } })),
     onSuccess: (adj) => {
-      toast.success(
-        adj.status === "COMPLETED" ? "Count applied" : "Variance above threshold: sent for second-person approval",
-      );
+      toast.success(adj.status === "COMPLETED" ? "Count applied" : "Variance above threshold: sent for second-person approval");
       invalidate();
       onClose();
     },
@@ -220,15 +225,21 @@ export function WriteOffDialog({ row, label, onClose }: { row: Inventory | null;
         >
           <DialogHeader>
             <DialogTitle>Write off stock</DialogTitle>
-            <DialogDescription>
-              {label}. Permanent removal; requires your electronic signature (21 CFR Part 11).
-            </DialogDescription>
+            <DialogDescription>{label}. Permanent removal; requires your electronic signature (21 CFR Part 11).</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Quantity" htmlFor="wo-qty">
-              <Input id="wo-qty" type="number" min="0.0001" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+              <Input
+                id="wo-qty"
+                type="number"
+                min="0.0001"
+                step="any"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                required
+              />
             </Field>
-            <Field label="Category" htmlFor="wo-cat">
+            <Field required label="Category" htmlFor="wo-cat">
               <Select id="wo-cat" value={category} onChange={(e) => setCategory(e.target.value)}>
                 <option value="DAMAGE">Damage</option>
                 <option value="EXPIRY">Expiry</option>
@@ -241,7 +252,14 @@ export function WriteOffDialog({ row, label, onClose }: { row: Inventory | null;
             <Textarea id="wo-reason" value={reason} onChange={(e) => setReason(e.target.value)} minLength={5} required />
           </Field>
           <Field label="Re-enter your password to sign" htmlFor="wo-pw">
-            <Input id="wo-pw" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <Input
+              id="wo-pw"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
           </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
@@ -305,8 +323,8 @@ export function TransferDialog({ row, label, onClose }: { row: Inventory | null;
           <DialogHeader>
             <DialogTitle>Request stock transfer</DialogTitle>
             <DialogDescription>
-              {label} · available <strong className="tabular">{qty(row?.quantity_available)}</strong>. Needs approval by someone
-              other than you; the destination must match the product&apos;s temperature zone.
+              {label} · available <strong className="tabular">{qty(row?.quantity_available)}</strong>. Needs approval by someone other than
+              you; the destination must match the product&apos;s temperature zone.
             </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-[1fr_8rem] gap-3">
@@ -323,7 +341,15 @@ export function TransferDialog({ row, label, onClose }: { row: Inventory | null;
               </Select>
             </Field>
             <Field label="Quantity" htmlFor="tr-qty">
-              <Input id="tr-qty" type="number" min="0.0001" step="any" value={quantity} onChange={(e) => setQuantity(e.target.value)} required />
+              <Input
+                id="tr-qty"
+                type="number"
+                min="0.0001"
+                step="any"
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+                required
+              />
             </Field>
           </div>
           <Field label="Notes" htmlFor="tr-notes">
@@ -344,6 +370,7 @@ export function TransferDialog({ row, label, onClose }: { row: Inventory | null;
 }
 
 export function MovementsDialog({ row, label, onClose }: { row: Inventory | null; label: string; onClose: () => void }) {
+  const userName = useUserName();
   const movements = useQuery({
     queryKey: ["movements", "inventory", row?.id],
     queryFn: () =>
@@ -368,6 +395,7 @@ export function MovementsDialog({ row, label, onClose }: { row: Inventory | null
             <THead>
               <TR>
                 <TH>When</TH>
+                <TH>By</TH>
                 <TH>Type</TH>
                 <TH className="text-right">Qty</TH>
                 <TH>Reference</TH>
@@ -378,6 +406,7 @@ export function MovementsDialog({ row, label, onClose }: { row: Inventory | null
               {movements.data?.items.map((m) => (
                 <TR key={m.id}>
                   <TD className="whitespace-nowrap text-xs">{dateTime(m.created_at)}</TD>
+                  <TD className="whitespace-nowrap text-xs">{userName(m.performed_by)}</TD>
                   <TD>
                     <StatusBadge status={m.movement_type} />
                   </TD>

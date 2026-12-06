@@ -75,7 +75,7 @@ function FefoTool() {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
-            <Field label="Product" htmlFor="fefo-product">
+            <Field required label="Product" htmlFor="fefo-product">
               <Select id="fefo-product" value={productId} onChange={(e) => setProductId(e.target.value)}>
                 <option value="">Select a product…</option>
                 {products.data?.items.map((p) => (
@@ -85,7 +85,7 @@ function FefoTool() {
                 ))}
               </Select>
             </Field>
-            <Field label="Quantity needed" htmlFor="fefo-qty">
+            <Field required label="Quantity needed" htmlFor="fefo-qty">
               <Input id="fefo-qty" type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
             </Field>
           </div>
@@ -211,6 +211,7 @@ function InventoryView() {
         />
         <KpiCard
           label="Units in quarantine"
+          hint="Stock of quarantined batches"
           value={qty(s?.total_units_quarantined, 0)}
           icon={FlaskConical}
           tone={Number(s?.total_units_quarantined) ? "warning" : "neutral"}
@@ -223,6 +224,7 @@ function InventoryView() {
           icon={TrendingDown}
           tone={s?.low_stock_products ? "warning" : "neutral"}
           href="/inventory?low_stock=true"
+          hint="Usable stock at or below the reorder level"
           loading={summary.isLoading}
         />
       </div>
@@ -260,7 +262,7 @@ function InventoryView() {
               onChange={(e) => setFilters({ batch_status: e.target.value })}
             >
               <option value="">Any batch status</option>
-              {["APPROVED", "PENDING", "QUARANTINED", "RECALLED", "EXPIRED"].map((s) => (
+              {["APPROVED", "PENDING", "QUARANTINED", "REJECTED", "RECALLED", "EXPIRED"].map((s) => (
                 <option key={s} value={s}>
                   {humanize(s)}
                 </option>
@@ -273,6 +275,11 @@ function InventoryView() {
           </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
+          {filters.low_stock === "true" && !!s?.low_stock_without_stock?.length && (
+            <p className="mx-5 mb-3 rounded-lg border border-warning/30 bg-warning/5 px-4 py-2 text-sm">
+              No stock at all, so not listed below: <span className="font-medium">{s.low_stock_without_stock.join(", ")}</span>
+            </p>
+          )}
           {list.isLoading ? (
             <TableSkeleton />
           ) : list.isError ? (
@@ -289,8 +296,12 @@ function InventoryView() {
                     <TH>Expiry</TH>
                     <TH>Location</TH>
                     <TH className="text-right">On hand</TH>
-                    <TH className="text-right">Available</TH>
-                    <TH className="text-right">Held</TH>
+                    <TH className="text-right" title="QA-released, in date and not reserved">
+                      Available
+                    </TH>
+                    <TH className="text-right" title="Pending QA, quarantined, rejected, recalled or expired">
+                      Held
+                    </TH>
                     <TH className="w-10" />
                   </TR>
                 </THead>
@@ -298,6 +309,11 @@ function InventoryView() {
                   {list.data.items.map((r) => {
                     const b = batches.data?.[r.batch_id];
                     const days = b ? daysUntil(b.expiry_date) : null;
+                    // Usable: QA-released and in date. Anything else on hand is held (pending QC,
+                    // quarantined, rejected, recalled or expired) and cannot be issued.
+                    const issuable = !!b && b.quality_status === "APPROVED" && b.release_status === "RELEASED" && days !== null && days > 0;
+                    const usable = issuable ? Number(r.quantity_available) : 0;
+                    const held = Number(r.quantity_on_hand) - Number(r.quantity_reserved) - usable;
                     return (
                       <TR key={r.id}>
                         <TD>
@@ -326,10 +342,8 @@ function InventoryView() {
                         </TD>
                         <TD className="font-mono text-xs">{locationLabel(r.storage_location_id)}</TD>
                         <TD className="text-right tabular">{qty(r.quantity_on_hand)}</TD>
-                        <TD className="text-right font-medium tabular">{qty(r.quantity_available)}</TD>
-                        <TD className="text-right tabular text-muted-foreground">
-                          {Number(r.quantity_quarantined) ? qty(r.quantity_quarantined) : "-"}
-                        </TD>
+                        <TD className="text-right font-medium tabular">{b ? qty(usable) : "…"}</TD>
+                        <TD className="text-right tabular text-muted-foreground">{b && held > 0 ? qty(held) : "-"}</TD>
                         <TD>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -338,7 +352,7 @@ function InventoryView() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              {canIssue && (
+                              {canIssue && issuable && (
                                 <DropdownMenuItem onSelect={() => setActive({ action: "issue", row: r })}>
                                   <PackageMinus /> Issue stock
                                 </DropdownMenuItem>

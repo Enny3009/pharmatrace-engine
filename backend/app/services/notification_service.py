@@ -147,11 +147,17 @@ async def _batch_expired(db: AsyncSession, org: uuid.UUID, p: dict) -> Notificat
     )
 
 
+_SEVERITY_ORDER = ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+
+
 async def _expiry_warning(db: AsyncSession, org: uuid.UUID, p: dict) -> NotificationSpec:
     days = int(p.get("days_to_expiry", 0))
+    by_days = "HIGH" if days <= 7 else ("MEDIUM" if days <= 30 else "LOW")
+    # The EXPIRY_WINDOW rule's severity sets the floor; a batch a week from expiry is at least HIGH.
+    severity = max(by_days, p.get("severity") or by_days, key=_SEVERITY_ORDER.index)
     return NotificationSpec(
         type="EXPIRY_WARNING",
-        severity="HIGH" if days <= 7 else ("MEDIUM" if days <= 30 else "LOW"),
+        severity=severity,
         title=f"Batch {p.get('batch_number')} expires in {days} day(s)",
         message=(
             f"{p.get('product_name')} batch {p.get('batch_number')} (lot {p.get('lot_number')}) expires on "
@@ -168,7 +174,7 @@ async def _expiry_warning(db: AsyncSession, org: uuid.UUID, p: dict) -> Notifica
 async def _low_stock(db: AsyncSession, org: uuid.UUID, p: dict) -> NotificationSpec:
     return NotificationSpec(
         type="INVENTORY_LOW",
-        severity="MEDIUM",
+        severity=p.get("severity") or "MEDIUM",
         title=f"Low stock: {p.get('sku')}",
         message=f"{p.get('product_name')} has {p.get('available')} units available (reorder level {p.get('reorder_level')}).",
         recipients=await users_with(db, org, "purchase_order.create", "inventory.adjust.approve"),

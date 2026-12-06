@@ -63,7 +63,7 @@ function ApprovalDialog({ approval, onClose }: { approval: Approval | null; onCl
 
   const userName = (id: string | null) => {
     if (!id) return "-";
-    const u = users.data?.items.find((x) => x.id === id);
+    const u = users.data?.all.find((x) => x.id === id);
     return u ? `${u.first_name} ${u.last_name}` : shortId(id);
   };
 
@@ -187,7 +187,7 @@ function ApprovalDialog({ approval, onClose }: { approval: Approval | null; onCl
                     You raised this request, so another person must decide it (separation of duties).
                   </p>
                 ) : (
-                  <Field label="Decision comments" htmlFor="ap-note" hint="Required. Stored with your decision in the audit trail.">
+                  <Field required label="Decision comments" htmlFor="ap-note" hint="Stored with your decision in the audit trail.">
                     <Textarea id="ap-note" value={decisionNote} onChange={(e) => setDecisionNote(e.target.value)} />
                   </Field>
                 )}
@@ -227,7 +227,7 @@ function ApprovalsView() {
   const [open, setOpen] = useState<Approval | null>(null);
   const users = useUsers();
   const userName = (id: string) => {
-    const u = users.data?.items.find((x) => x.id === id);
+    const u = users.data?.all.find((x) => x.id === id);
     return u ? `${u.first_name} ${u.last_name}` : shortId(id);
   };
 
@@ -261,7 +261,7 @@ function ApprovalsView() {
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
           <Tabs value={f.view} onValueChange={(v) => set({ view: v })}>
             <TabsList>
-              <TabsTrigger value="mine">Assigned to me</TabsTrigger>
+              <TabsTrigger value="mine">Waiting on me</TabsTrigger>
               <TabsTrigger value="all">All requests</TabsTrigger>
             </TabsList>
           </Tabs>
@@ -292,7 +292,14 @@ function ApprovalsView() {
           ) : list.isError ? (
             <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           ) : !list.data?.items.length ? (
-            <EmptyState title={f.view === "mine" ? "Nothing waiting on you" : "No approval requests"} />
+            <EmptyState
+              title={f.view === "mine" ? "Nothing waiting on you" : "No approval requests"}
+              description={
+                f.view === "mine"
+                  ? "Requests you are allowed to decide appear here. Your own requests never do: another person must decide them."
+                  : undefined
+              }
+            />
           ) : (
             <>
               <Table>

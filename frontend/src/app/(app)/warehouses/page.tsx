@@ -272,7 +272,7 @@ function LocationForm({
             </Field>
           </div>
           <div className="grid grid-cols-[1fr_8rem] gap-3">
-            <Field label="Temperature zone" htmlFor="l-temperature_zone">
+            <Field required label="Temperature zone" htmlFor="l-temperature_zone">
               <Select {...bind("temperature_zone")}>
                 {ZONES.map((z) => (
                   <option key={z} value={z}>

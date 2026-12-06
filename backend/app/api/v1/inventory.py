@@ -43,6 +43,28 @@ _INV_SORT = {
 }
 
 
+def _usable_stock(org: uuid.UUID, today: date):  # noqa: ANN202
+    """Usable units per product: QC-released, in-date stock that is not reserved."""
+    usable = func.coalesce(
+        func.sum(Inventory.quantity_available).filter(
+            Batch.quality_status == "APPROVED", Batch.expiry_date > today
+        ),
+        0,
+    )
+    return (
+        select(Product.id.label("product_id"), Product.name.label("name"))
+        .outerjoin(Inventory, Inventory.product_id == Product.id)
+        .outerjoin(Batch, Batch.id == Inventory.batch_id)
+        .where(
+            Product.organization_id == org,
+            Product.status == "ACTIVE",
+            Product.reorder_level > 0,
+        )
+        .group_by(Product.id, Product.name, Product.reorder_level)
+        .having(usable <= Product.reorder_level)
+    )
+
+
 @router.get("/inventory", response_model=PaginatedResponse[InventoryRead], summary="List inventory")
 async def list_inventory(
     product_id: uuid.UUID | None = None,
@@ -53,7 +75,9 @@ async def list_inventory(
         None, description="Batch quality status, e.g. APPROVED, QUARANTINED"
     ),
     expiry_before: date | None = None,
-    low_stock: bool = Query(False, description="Only products at or below their reorder level"),
+    low_stock: bool = Query(
+        False, description="Only products whose usable stock is at or below the reorder level"
+    ),
     include_empty: bool = False,
     params: PageParams = Depends(page_params),
     db: AsyncSession = Depends(get_db),
@@ -81,14 +105,8 @@ async def list_inventory(
     if expiry_before:
         stmt = stmt.where(Batch.expiry_date <= expiry_before)
     if low_stock:
-        per_product = (
-            select(Inventory.product_id)
-            .join(Product, Product.id == Inventory.product_id)
-            .where(Inventory.organization_id == org)
-            .group_by(Inventory.product_id, Product.reorder_level)
-            .having(func.sum(Inventory.quantity_available) <= Product.reorder_level)
-        )
-        stmt = stmt.where(Inventory.product_id.in_(per_product))
+        low = _usable_stock(org, date.today()).subquery()
+        stmt = stmt.where(Inventory.product_id.in_(select(low.c.product_id)))
     return await paginate(
         db, stmt, params, InventoryRead, sortable=_INV_SORT, default_sort=Inventory.updated_at
     )
@@ -102,12 +120,21 @@ async def inventory_summary(
 ) -> InventorySummary:
     org = current_user.organization_id
     today = date.today()
+    # Quarantine counts stock of quarantined batches only, so it matches the Quarantined filter;
+    # rejected, recalled and expired stock is held too, but is not "in quarantine".
     totals = (
         await db.execute(
             select(
                 func.coalesce(func.sum(Inventory.quantity_on_hand), 0),
-                func.coalesce(func.sum(Inventory.quantity_quarantined), 0),
-            ).where(Inventory.organization_id == org)
+                func.coalesce(
+                    func.sum(Inventory.quantity_on_hand).filter(
+                        Batch.quality_status == "QUARANTINED"
+                    ),
+                    0,
+                ),
+            )
+            .join(Batch, Batch.id == Inventory.batch_id)
+            .where(Inventory.organization_id == org)
         )
     ).one()
     # Usable stock: released for use (QC approved), not expired and not reserved.
@@ -129,24 +156,20 @@ async def inventory_summary(
             .where(Product.organization_id == org, Product.status == "ACTIVE")
         )
     ).scalar_one()
-    stock_by_product = (
-        select(
-            Product.id,
-            Product.reorder_level,
-            func.coalesce(func.sum(Inventory.quantity_available), 0).label("avail"),
+    low_rows = (await db.execute(_usable_stock(org, today))).all()
+    stocked = set(
+        (
+            await db.execute(
+                select(Inventory.product_id).where(
+                    Inventory.organization_id == org,
+                    Inventory.quantity_on_hand > 0,
+                    Inventory.product_id.in_([r.product_id for r in low_rows]),
+                )
+            )
         )
-        .outerjoin(Inventory, Inventory.product_id == Product.id)
-        .where(Product.organization_id == org, Product.status == "ACTIVE")
-        .group_by(Product.id, Product.reorder_level)
-        .subquery()
+        .scalars()
+        .all()
     )
-    low = (
-        await db.execute(
-            select(func.count())
-            .select_from(stock_by_product)
-            .where(stock_by_product.c.avail <= stock_by_product.c.reorder_level)
-        )
-    ).scalar_one()
 
     def _batches(*cond) -> object:  # noqa: ANN002
         return select(func.count()).select_from(Batch).where(Batch.organization_id == org, *cond)
@@ -179,7 +202,8 @@ async def inventory_summary(
         total_units_on_hand=Decimal(totals[0]),
         total_units_available=Decimal(usable),
         total_units_quarantined=Decimal(totals[1]),
-        low_stock_products=low,
+        low_stock_products=len(low_rows),
+        low_stock_without_stock=sorted(r.name for r in low_rows if r.product_id not in stocked),
         expired_batches=expired,
         expiring_batches_30_days=expiring,
         quarantined_batches=quarantined,

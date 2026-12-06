@@ -99,7 +99,7 @@ export function SignatureDialog({
             </p>
           )}
           {meanings.length > 1 && (
-            <Field label="Signature meaning" htmlFor="sig-meaning">
+            <Field required label="Signature meaning" htmlFor="sig-meaning">
               <Select id="sig-meaning" value={meaning} onChange={(e) => setMeaning(e.target.value)}>
                 {meanings.map((m) => (
                   <option key={m} value={m}>
@@ -191,7 +191,7 @@ export function ReasonDialog({
             <DialogTitle>{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
-          <Field label={label} htmlFor="reason-text" hint={optional ? "Optional" : "Required, at least 3 characters"}>
+          <Field label={label} htmlFor="reason-text" required={!optional} hint={optional ? "Optional" : "At least 3 characters"}>
             <Textarea id="reason-text" value={text} onChange={(e) => setText(e.target.value)} />
           </Field>
           {error && (

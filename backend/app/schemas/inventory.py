@@ -57,6 +57,8 @@ class InventorySummary(BaseModel):
     total_units_available: Decimal
     total_units_quarantined: Decimal
     low_stock_products: int
+    # Low products with no stock at all: they have no rows in the stock list, so name them.
+    low_stock_without_stock: list[str] = []
     expired_batches: int
     expiring_batches_30_days: int
     quarantined_batches: int

@@ -14,7 +14,6 @@ that exhausts its retries is *rejected without requeue*, which RabbitMQ routes t
 import os
 import time
 
-
 import structlog
 from celery import Celery, signals
 from celery.exceptions import Reject

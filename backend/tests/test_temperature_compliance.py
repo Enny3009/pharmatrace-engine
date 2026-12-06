@@ -162,7 +162,7 @@ async def test_compliance_incident_and_rules(client: AsyncClient, test_auth_cont
         json={
             "name": "Expiry 30d",
             "rule_type": "EXPIRY_WINDOW",
-            "configuration": {"days_before_expiry": 30},
+            "configuration": {"warning_days": [30]},
         },
         headers=admin,
     )

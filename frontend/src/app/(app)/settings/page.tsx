@@ -64,10 +64,10 @@ function Profile() {
       <CardContent>
         <form className="grid gap-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="First name" htmlFor="pf-first" error={form.formState.errors.first_name?.message}>
+            <Field label="First name" htmlFor="pf-first" error={form.formState.errors.first_name?.message} required>
               <Input id="pf-first" {...form.register("first_name")} />
             </Field>
-            <Field label="Last name" htmlFor="pf-last" error={form.formState.errors.last_name?.message}>
+            <Field label="Last name" htmlFor="pf-last" error={form.formState.errors.last_name?.message} required>
               <Input id="pf-last" {...form.register("last_name")} />
             </Field>
           </div>
@@ -126,14 +126,14 @@ function Password() {
       </CardHeader>
       <CardContent>
         <form className="grid gap-4" onSubmit={form.handleSubmit((v) => change.mutate(v))}>
-          <Field label="Current password" htmlFor="pw-cur" error={form.formState.errors.current_password?.message}>
+          <Field label="Current password" htmlFor="pw-cur" error={form.formState.errors.current_password?.message} required>
             <Input id="pw-cur" type="password" autoComplete="current-password" {...form.register("current_password")} />
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="New password" htmlFor="pw-new" error={form.formState.errors.new_password?.message}>
+            <Field label="New password" htmlFor="pw-new" error={form.formState.errors.new_password?.message} required>
               <Input id="pw-new" type="password" autoComplete="new-password" {...form.register("new_password")} />
             </Field>
-            <Field label="Confirm new password" htmlFor="pw-conf" error={form.formState.errors.confirm?.message}>
+            <Field label="Confirm new password" htmlFor="pw-conf" error={form.formState.errors.confirm?.message} required>
               <Input id="pw-conf" type="password" autoComplete="new-password" {...form.register("confirm")} />
             </Field>
           </div>

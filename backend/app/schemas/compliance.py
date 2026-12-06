@@ -30,7 +30,7 @@ class ComplianceRuleCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=128)
     description: str | None = Field(None, max_length=2000)
     rule_type: RuleType
-    configuration: dict[str, Any] = Field(..., examples=[{"days_before_expiry": 30}])
+    configuration: dict[str, Any] = Field(..., examples=[{"warning_days": [90, 30]}])
     severity: Severity = "MEDIUM"
     enabled: bool = True
 

@@ -61,7 +61,7 @@ export default function RegisterPage() {
   }
 
   const f = (name: keyof Values, label: string, type = "text", auto?: string) => (
-    <Field label={label} htmlFor={name} error={errors[name]?.message}>
+    <Field label={label} htmlFor={name} error={errors[name]?.message} required>
       <Input id={name} type={type} autoComplete={auto} aria-invalid={!!errors[name]} {...register(name)} />
     </Field>
   );
@@ -70,9 +70,7 @@ export default function RegisterPage() {
     <div className="grid gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Create an organization account</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Creates the tenant, its standard roles and your owner account.
-        </p>
+        <p className="mt-1 text-sm text-muted-foreground">Creates the tenant, its standard roles and your owner account.</p>
       </div>
       <form onSubmit={handleSubmit(onSubmit)} className="grid gap-3" noValidate>
         {error && (

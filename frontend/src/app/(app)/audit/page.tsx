@@ -150,7 +150,7 @@ function AuditView() {
   const users = useUsers();
   const userName = (id: string | null) => {
     if (!id) return <span className="text-muted-foreground">system</span>;
-    const u = users.data?.items.find((x) => x.id === id);
+    const u = users.data?.all.find((x) => x.id === id);
     return u ? `${u.first_name} ${u.last_name}` : shortId(id);
   };
 

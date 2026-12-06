@@ -33,8 +33,9 @@ from app.models.transfer import InventoryAdjustment
 from app.models.warehouse import StorageLocation
 from app.services.audit_service import AuditService
 from app.services.batch_service import BatchService
-from app.services.excursion_service import QUARANTINE_AFTER_SECONDS, ExcursionService
+from app.services.excursion_service import ExcursionService, cold_chain_limits
 from app.services.ledger_service import LedgerService
+from app.services.rule_service import Effective, RuleService
 from app.workers.celery_app import celery_app, run_with_dlq
 
 log = structlog.get_logger("monitoring")
@@ -42,6 +43,14 @@ log = structlog.get_logger("monitoring")
 
 def _factory(session_factory=None):  # noqa: ANN001, ANN202
     return session_factory or db_module.worker_sessionmaker()
+
+
+async def _rules_by_org(session: AsyncSession, rule_type: str) -> dict[uuid.UUID, Effective | None]:
+    """Settings of one rule type for every active organization (None = switched off)."""
+    return {
+        org: await RuleService.effective(session, org, rule_type)
+        for org in await _active_orgs(session)
+    }
 
 
 async def _active_orgs(session: AsyncSession) -> list[uuid.UUID]:
@@ -65,8 +74,8 @@ async def check_temperature_excursions_async(session_factory=None) -> dict[str, 
                     .where(
                         TemperatureExcursion.status.in_(("OPEN", "INVESTIGATING")),
                         TemperatureExcursion.ended_at.is_(None),
-                        TemperatureExcursion.started_at
-                        <= now - timedelta(seconds=QUARANTINE_AFTER_SECONDS),
+                        # Shortest allowed tolerance; each org's own limit is checked below.
+                        TemperatureExcursion.started_at <= now - timedelta(minutes=1),
                     )
                     .with_for_update(skip_locked=True)
                 )
@@ -74,8 +83,15 @@ async def check_temperature_excursions_async(session_factory=None) -> dict[str, 
             .scalars()
             .all()
         )
+        limits: dict[uuid.UUID, int] = {}
         for excursion in overdue:
-            excursion.duration_seconds = int((now - excursion.started_at).total_seconds())
+            org = excursion.organization_id
+            if org not in limits:
+                limits[org] = (await cold_chain_limits(session, org))[1]
+            duration = int((now - excursion.started_at).total_seconds())
+            if duration < limits[org]:
+                continue
+            excursion.duration_seconds = duration
             location = (
                 await session.execute(
                     select(StorageLocation).where(
@@ -169,7 +185,17 @@ async def sweep_expiring_batches_async(
             .group_by(Inventory.batch_id)
             .subquery()
         )
-        horizon = max(settings.expiry_warning_days)
+        # EXPIRY_WINDOW rule per organization; switched off -> no early warnings.
+        expiry_rules = {
+            org: rule
+            for org, rule in (await _rules_by_org(session, "EXPIRY_WINDOW")).items()
+            if rule is not None and rule.config.get("warning_days")
+        }
+        windows = {
+            org: [int(d) for d in r.config["warning_days"]] for org, r in expiry_rules.items()
+        }
+        severities = {org: r.severity for org, r in expiry_rules.items() if r.severity}
+        horizon = max((max(days) for days in windows.values()), default=0)
         upcoming = (
             await session.execute(
                 select(Batch, Product.name, stock.c.on_hand)
@@ -185,7 +211,13 @@ async def sweep_expiring_batches_async(
         ).all()
         for batch, product_name, on_hand in upcoming:
             days = (batch.expiry_date - today).days
-            tier = min(t for t in settings.expiry_warning_days if days <= t)
+            tiers = [t for t in windows.get(batch.organization_id, []) if days <= t]
+            if not tiers:
+                continue
+            tier = min(tiers)
+            extra = {}
+            if batch.organization_id in severities:
+                extra["severity"] = severities[batch.organization_id]
             await LedgerService.emit_event(
                 session,
                 organization_id=batch.organization_id,
@@ -200,6 +232,7 @@ async def sweep_expiring_batches_async(
                     "days_to_expiry": days,
                     "tier": tier,
                     "quantity_on_hand": on_hand,
+                    **extra,
                 },
             )
             warned += 1
@@ -242,7 +275,11 @@ async def check_low_stock_async(session_factory=None) -> int:  # noqa: ANN001
                 )
             )
         ).all()
+        # LOW_STOCK rule per organization; switched off -> no low-stock alerts.
+        rules = await _rules_by_org(session, "LOW_STOCK")
+        rows = [r for r in rows if rules.get(r[0].organization_id) is not None]
         for product, available in rows:
+            rule = rules[product.organization_id]
             await LedgerService.emit_event(
                 session,
                 organization_id=product.organization_id,
@@ -255,6 +292,7 @@ async def check_low_stock_async(session_factory=None) -> int:  # noqa: ANN001
                     "available": available,
                     "reorder_level": product.reorder_level,
                     "period": today.isoformat(),
+                    **({"severity": rule.severity} if rule and rule.severity else {}),
                 },
             )
         await session.commit()

@@ -209,6 +209,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Names and roles of everyone in the organization
+         * @description Open to every signed-in user: records show who requested, approved or performed them, so
+         *     everyone needs names. Contact details and account state stay behind ``user.read``.
+         */
+        get: operations["user_directory_api_v1_users_directory_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -219,8 +240,29 @@ export interface paths {
         /** List users */
         get: operations["list_users_api_v1_users_get"];
         put?: never;
-        /** Create / invite user */
+        /**
+         * Invite user
+         * @description Without a password the person is invited: they get an email with a link to set their own
+         *     password, so no one else ever knows it.
+         */
         post: operations["create_user_api_v1_users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/resend-invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a new invitation to someone who has not signed in yet */
+        post: operations["resend_invite_api_v1_users__user_id__resend_invite_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3404,7 +3446,10 @@ export interface components {
             /**
              * Configuration
              * @example {
-             *       "days_before_expiry": 30
+             *       "warning_days": [
+             *         90,
+             *         30
+             *       ]
              *     }
              */
             configuration: {
@@ -4059,6 +4104,12 @@ export interface components {
             created_at: string;
             /** Approved At */
             approved_at: string | null;
+            /** Product Id */
+            product_id?: string | null;
+            /** Batch Id */
+            batch_id?: string | null;
+            /** Storage Location Id */
+            storage_location_id?: string | null;
         };
         /** InventoryRead */
         InventoryRead: {
@@ -4122,6 +4173,11 @@ export interface components {
             total_units_quarantined: string;
             /** Low Stock Products */
             low_stock_products: number;
+            /**
+             * Low Stock Without Stock
+             * @default []
+             */
+            low_stock_without_stock: string[];
             /** Expired Batches */
             expired_batches: number;
             /** Expiring Batches 30 Days */
@@ -5742,8 +5798,11 @@ export interface components {
              * Format: email
              */
             email: string;
-            /** Password */
-            password: string;
+            /**
+             * Password
+             * @description Leave out to invite: the person gets an email with a link to set their own password. An initial password is only for automated provisioning.
+             */
+            password?: string | null;
             /** First Name */
             first_name: string;
             /** Last Name */
@@ -5756,6 +5815,68 @@ export interface components {
              * @example QA_OFFICER
              */
             role_name: string;
+        };
+        /** UserCreated */
+        UserCreated: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organization Id
+             * Format: uuid
+             */
+            organization_id: string;
+            /** Email */
+            email: string;
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Is Active */
+            is_active: boolean;
+            /** Last Login At */
+            last_login_at?: string | null;
+            /** Locked Until */
+            locked_until?: string | null;
+            role: components["schemas"]["RoleRead"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Invitation Sent
+             * @default false
+             */
+            invitation_sent: boolean;
+            /**
+             * Debug Invite Token
+             * @description Only populated in development with EXPOSE_DEBUG_TOKENS=true.
+             */
+            debug_invite_token?: string | null;
+        };
+        /**
+         * UserDirectoryEntry
+         * @description Who someone is: enough to show a name and pick an assignee, nothing more.
+         */
+        UserDirectoryEntry: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Role */
+            role: string;
+            /** Is Active */
+            is_active: boolean;
         };
         /** UserProfileRead */
         UserProfileRead: {
@@ -6324,6 +6445,26 @@ export interface operations {
             };
         };
     };
+    user_directory_api_v1_users_directory_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserDirectoryEntry"][];
+                };
+            };
+        };
+    };
     list_users_api_v1_users_get: {
         parameters: {
             query?: {
@@ -6384,7 +6525,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserRead"];
+                    "application/json": components["schemas"]["UserCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_invite_api_v1_users__user_id__resend_invite_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserCreated"];
                 };
             };
             /** @description Validation Error */
@@ -9395,7 +9567,7 @@ export interface operations {
                 /** @description Batch quality status, e.g. APPROVED, QUARANTINED */
                 batch_status?: string | null;
                 expiry_before?: string | null;
-                /** @description Only products at or below their reorder level */
+                /** @description Only products whose usable stock is at or below the reorder level */
                 low_stock?: boolean;
                 include_empty?: boolean;
                 /** @description 1-based page number */

@@ -71,7 +71,7 @@ function InspectDialog({ receipt, open, onOpenChange }: { receipt: Receipt; open
               Receipt {receipt.receipt_number}. A FAILED result rejects the whole receipt. You cannot inspect a receipt you logged yourself.
             </DialogDescription>
           </DialogHeader>
-          <Field label="Result" htmlFor="insp-res">
+          <Field required label="Result" htmlFor="insp-res">
             <Select id="insp-res" value={result} onChange={(e) => setResult(e.target.value as typeof result)}>
               <option value="PASSED">Passed</option>
               <option value="CONDITIONAL">Conditional (accept with deviation)</option>

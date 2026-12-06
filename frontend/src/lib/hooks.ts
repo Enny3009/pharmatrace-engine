@@ -93,12 +93,27 @@ export function useSuppliers(onlyApproved = false) {
   });
 }
 
+/**
+ * Everyone in the organization, from the directory every signed-in user may read.
+ * `items` holds active people (for pickers); `all` also holds deactivated ones (for names on old records).
+ */
 export function useUsers() {
   return useQuery({
     queryKey: ["lookup", "users"],
-    queryFn: () => unwrap(api.GET("/api/v1/users", { params: { query: { limit: 100, is_active: true } } })),
+    queryFn: () => unwrap(api.GET("/api/v1/users/directory")),
     staleTime: 60_000,
+    select: (all) => ({ items: all.filter((u) => u.is_active), all }),
   });
+}
+
+/** Resolves a user id to "First Last". */
+export function useUserName() {
+  const users = useUsers();
+  return (id: string | null | undefined) => {
+    if (!id) return "-";
+    const u = users.data?.all.find((x) => x.id === id);
+    return u ? `${u.first_name} ${u.last_name}` : users.isLoading ? "…" : "Unknown user";
+  };
 }
 
 /** Batch records for a set of ids (for showing batch numbers in lists that only carry ids). */

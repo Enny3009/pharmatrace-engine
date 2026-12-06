@@ -68,7 +68,8 @@ STATE_MACHINES: dict[str, dict[str, frozenset[str]]] = {
         "REJECTED": frozenset(),
     },
     "SUPPLIER_COMPLIANCE": {
-        "PENDING": frozenset({"APPROVED", "REJECTED", "UNDER_REVIEW"}),
+        # Qualification is a review: a new supplier is reviewed before it can be approved.
+        "PENDING": frozenset({"REJECTED", "UNDER_REVIEW"}),
         "UNDER_REVIEW": frozenset({"APPROVED", "REJECTED"}),
         "APPROVED": frozenset({"UNDER_REVIEW", "REJECTED"}),
         "REJECTED": frozenset({"UNDER_REVIEW"}),

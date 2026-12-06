@@ -18,7 +18,7 @@ import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, Ta
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { Can, useCan } from "@/lib/auth";
 import { clean, useLabels, useLocationOptions, useUrlState } from "@/lib/hooks";
-import { ago, cn, dateTime, humanize, qty } from "@/lib/utils";
+import { ago, cn, dateTime, humanize, PUBLIC_API_URL, qty } from "@/lib/utils";
 
 type Excursion = Schemas["TemperatureExcursionRead"];
 type Device = Schemas["TemperatureDeviceRead"];
@@ -123,6 +123,7 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
 
             {canResolve && e.status === "OPEN" && (
               <Field
+                required
                 label="Start investigation"
                 htmlFor="ex-notes"
                 hint="Affected stock stays on quarantine hold while the excursion is open."
@@ -137,10 +138,10 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
             )}
             {canResolve && (e.status === "OPEN" || e.status === "INVESTIGATING") && (
               <div className="grid gap-3 sm:grid-cols-[1fr_14rem]">
-                <Field label="Resolution / root cause" htmlFor="ex-res">
+                <Field required label="Resolution / root cause" htmlFor="ex-res">
                   <Textarea id="ex-res" value={resolution} onChange={(ev) => setResolution(ev.target.value)} />
                 </Field>
-                <Field label="Product impact" htmlFor="ex-impact" hint="NO_IMPACT lifts the automatic hold.">
+                <Field required label="Product impact" htmlFor="ex-impact" hint="NO_IMPACT lifts the automatic hold.">
                   <Select id="ex-impact" value={impact} onChange={(ev) => setImpact(ev.target.value as typeof impact)}>
                     <option value="NO_IMPACT">No impact (stability data OK)</option>
                     <option value="QUARANTINE_MAINTAINED">Keep in quarantine</option>
@@ -285,7 +286,7 @@ function ExcursionsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof
 
 function SecretDialog({ device, onClose }: { device: Schemas["TemperatureDeviceWithSecret"] | null; onClose: () => void }) {
   const snippet = device
-    ? `curl -X POST "$API/api/v1/temperature/ingest" \\
+    ? `curl -X POST "${PUBLIC_API_URL}/api/v1/temperature/ingest" \\
   -H "Content-Type: application/json" \\
   -H "X-Device-API-Key: ${device.api_key}" \\
   -d '{"device_identifier":"${device.device_identifier}","temperature":5.2,"unit":"C"}'`
@@ -654,7 +655,7 @@ function ManualReading({ open, onOpenChange }: { open: boolean; onOpenChange: (o
                 required
               />
             </Field>
-            <Field label="Unit" htmlFor="mr-u">
+            <Field required label="Unit" htmlFor="mr-u">
               <Select id="mr-u" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value as "C" | "F" })}>
                 <option value="C">°C</option>
                 <option value="F">°F</option>

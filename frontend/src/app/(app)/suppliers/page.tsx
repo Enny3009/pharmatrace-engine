@@ -275,10 +275,10 @@ function SuppliersView() {
                     const items: [Action, boolean][] = [
                       // A rejected supplier can be re-qualified: it goes back under review.
                       ["review", canApprove && (c === "PENDING" || c === "REJECTED")],
-                      ["approve", canApprove && (c === "PENDING" || c === "UNDER_REVIEW")],
+                      ["approve", canApprove && c === "UNDER_REVIEW"],
                       ["reject", canApprove && (c === "PENDING" || c === "UNDER_REVIEW")],
                       // Suspension is a quality decision (supplier.approve), as the API enforces.
-                      ["suspend", canApprove && s.status === "ACTIVE"],
+                      ["suspend", canApprove && c === "APPROVED" && s.status === "ACTIVE"],
                       ["reactivate", canApprove && (s.status === "SUSPENDED" || s.status === "INACTIVE")],
                     ];
                     const allowed = items.filter(([, ok]) => ok).map(([a]) => a);

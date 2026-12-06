@@ -14,7 +14,7 @@ import { Field, Input, Select } from "@/components/ui/form-controls";
 import { EmptyState, ErrorState, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { useMe } from "@/lib/auth";
-import { ago, cn, date } from "@/lib/utils";
+import { ago, cn, date, PUBLIC_API_URL } from "@/lib/utils";
 
 type ApiKey = Schemas["ApiKeyRead"];
 
@@ -66,7 +66,7 @@ function CreateKey({
             <Field label="Name" htmlFor="k-name">
               <Input id="k-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="SAP S/4 inventory sync" required />
             </Field>
-            <Field label="Expires" htmlFor="k-exp">
+            <Field required label="Expires" htmlFor="k-exp">
               <Select id="k-exp" value={expires} onChange={(e) => setExpires(e.target.value)}>
                 <option value="30">In 30 days</option>
                 <option value="90">In 90 days</option>
@@ -211,7 +211,9 @@ export default function ApiKeysPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Copy your new key</DialogTitle>
-            <DialogDescription>This is the only time the full key is shown.</DialogDescription>
+            <DialogDescription>
+              This is the only time the full key is shown. Store it in your integration&apos;s secret store.
+            </DialogDescription>
           </DialogHeader>
           <div className="flex items-center gap-2">
             <code className="flex-1 break-all rounded-md bg-muted p-3 font-mono text-sm">{created?.api_key}</code>
@@ -224,6 +226,12 @@ export default function ApiKeysPage() {
               <Copy />
             </Button>
           </div>
+          <p className="text-sm text-muted-foreground">
+            Try it: lists products if the key has the <i>product.read</i> permission.
+          </p>
+          <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs">
+            {`curl -H "X-API-Key: ${created?.api_key ?? ""}" \\\n  ${PUBLIC_API_URL}/api/v1/products`}
+          </pre>
           <DialogFooter>
             <Button onClick={() => setCreated(null)}>Done</Button>
           </DialogFooter>

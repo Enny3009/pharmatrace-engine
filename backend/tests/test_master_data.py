@@ -40,6 +40,10 @@ async def test_supplier_lifecycle_controls_purchasing(
     blocked = await client.post("/purchase-orders", json=po_body, headers=admin)
     assert blocked.json()["error"]["code"] == "UNAPPROVED_SUPPLIER"
 
+    # Approval needs a review first.
+    early = await client.post(f"/suppliers/{sup['id']}/approve", json={}, headers=qa)
+    assert early.status_code == 409, early.text
+    await client.post(f"/suppliers/{sup['id']}/review", json={}, headers=qa)
     assert (await client.post(f"/suppliers/{sup['id']}/approve", json={}, headers=qa)).json()[
         "compliance_status"
     ] == "APPROVED"

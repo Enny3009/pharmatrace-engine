@@ -76,12 +76,16 @@ export const Label = React.forwardRef<
 ));
 Label.displayName = "Label";
 
-/** Label + control + hint/error, wired for screen readers. */
+/**
+ * Label + control + hint/error, wired for screen readers. A required field is marked with an
+ * asterisk: pass `required`, or it is taken from the control's own `required` attribute.
+ */
 export function Field({
   label,
   htmlFor,
   error,
   hint,
+  required,
   children,
   className,
 }: {
@@ -89,14 +93,20 @@ export function Field({
   htmlFor: string;
   error?: string;
   hint?: string;
+  required?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
+  const childRequired = React.isValidElement<{ required?: boolean }>(children) && !!children.props.required;
+  const isRequired = required ?? childRequired;
   return (
     // content-start: in a multi-column row, a neighbour's error message must not push this
     // field's label and input down. min-w-0: a long value can't widen the column.
     <div className={cn("grid min-w-0 content-start gap-1.5", className)}>
-      <Label htmlFor={htmlFor}>{label}</Label>
+      {/* The asterisk is drawn by CSS: the input's own `required` is what screen readers announce. */}
+      <Label htmlFor={htmlFor} className={cn(isRequired && "after:ml-0.5 after:text-destructive after:content-['*']")}>
+        {label}
+      </Label>
       {children}
       {error ? (
         <p id={`${htmlFor}-error`} className="text-xs text-destructive" role="alert">

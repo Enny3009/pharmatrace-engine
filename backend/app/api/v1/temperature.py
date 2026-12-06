@@ -163,7 +163,8 @@ async def update_device(
     hi = changes.get("max_temperature", device.max_temperature)
     if lo >= hi:
         raise DomainError(
-            "The minimum temperature must be below the maximum temperature.", code="INVALID_TEMPERATURE_RANGE"
+            "The minimum temperature must be below the maximum temperature.",
+            code="INVALID_TEMPERATURE_RANGE",
         )
     old = {k: getattr(device, k) for k in changes}
     for key, value in changes.items():
@@ -488,7 +489,9 @@ async def resolve_excursion(
     excursion = await _excursion(db, current_user, excursion_id, lock=True)
     if excursion.ended_at is None:
         raise DomainError(
-            "The location is still out of range; an excursion cannot be resolved while it is ongoing.",
+            "The location is still out of range, so the excursion is ongoing. Once a reading "
+            "back inside the range is recorded (by the sensor or as a manual reading), it can "
+            "be resolved.",
             code="EXCURSION_ONGOING",
             status_code=409,
         )

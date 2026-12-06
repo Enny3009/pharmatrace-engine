@@ -51,7 +51,6 @@ function NewUser({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bool
     last_name: "",
     phone: "",
     role_name: "WAREHOUSE_STAFF",
-    password: "",
   };
   const [form, setForm] = useState(blank);
   useEffect(() => {
@@ -66,7 +65,9 @@ function NewUser({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bool
         }),
       ),
     onSuccess: (u) => {
-      toast.success(`${u.first_name} ${u.last_name} added as ${humanize(u.role.name)}`);
+      toast.success(`Invitation sent to ${u.email}`, {
+        description: `${u.first_name} joins as ${humanize(u.role.name)} once they set a password.`,
+      });
       void qc.invalidateQueries({ queryKey: ["users"] });
       void qc.invalidateQueries({ queryKey: ["lookup", "users"] });
       onOpenChange(false);
@@ -88,8 +89,10 @@ function NewUser({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bool
           }}
         >
           <DialogHeader>
-            <DialogTitle>Add user</DialogTitle>
-            <DialogDescription>Share the temporary password securely; the user should change it at first sign-in.</DialogDescription>
+            <DialogTitle>Invite user</DialogTitle>
+            <DialogDescription>
+              They get an email with a link to set their own password. The link works once and expires after 72 hours.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <Field label="First name" htmlFor="u-first_name">
@@ -106,7 +109,7 @@ function NewUser({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bool
             <Field label="Phone (for SMS alerts)" htmlFor="u-phone">
               <Input type="tel" {...bind("phone")} placeholder="+1…" />
             </Field>
-            <Field label="Role" htmlFor="u-role_name">
+            <Field required label="Role" htmlFor="u-role_name">
               <Select {...bind("role_name")}>
                 {roles.data?.map((r) => (
                   <option key={r.id} value={r.name}>
@@ -116,15 +119,12 @@ function NewUser({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bool
               </Select>
             </Field>
           </div>
-          <Field label="Temporary password" htmlFor="u-password" hint="At least 12 characters with upper, lower, digit and symbol.">
-            <Input type="password" autoComplete="new-password" {...bind("password")} required minLength={12} />
-          </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={create.isPending}>
-              Add user
+              Send invitation
             </Button>
           </DialogFooter>
         </form>
@@ -166,6 +166,10 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
     void qc.invalidateQueries({ queryKey: ["lookup", "users"] });
     void qc.invalidateQueries({ queryKey: ["roles"] });
   };
+  const resend = useMutation({
+    mutationFn: (user: User) => unwrap(api.POST("/api/v1/users/{user_id}/resend-invite", { params: { path: { user_id: user.id } } })),
+    onSuccess: (u) => toast.success(`A new invitation was sent to ${u.email}`),
+  });
   const changeRole = useMutation({
     mutationFn: ({ user, role }: { user: User; role: string }) =>
       unwrap(
@@ -205,7 +209,7 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
         </FilterBar>
         {canManage && (
           <Button onClick={() => setCreating(true)}>
-            <Plus /> Add user
+            <Plus /> Invite user
           </Button>
         )}
       </div>
@@ -247,6 +251,8 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
                     <TD>
                       {!u.is_active ? (
                         <Badge>deactivated</Badge>
+                      ) : !u.last_login_at ? (
+                        <Badge tone="warning">Invited</Badge>
                       ) : locked ? (
                         <Badge tone="danger" className="gap-1">
                           <Lock className="size-3" /> locked
@@ -273,6 +279,9 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
                                 </DropdownMenuItem>
                               ))}
                             <DropdownMenuSeparator />
+                            {u.is_active && !u.last_login_at && (
+                              <DropdownMenuItem onSelect={() => resend.mutate(u)}>Resend invitation</DropdownMenuItem>
+                            )}
                             <DropdownMenuItem className={u.is_active ? "text-destructive" : undefined} onSelect={() => setStatusFor(u)}>
                               {u.is_active ? "Deactivate" : "Reactivate"}
                             </DropdownMenuItem>

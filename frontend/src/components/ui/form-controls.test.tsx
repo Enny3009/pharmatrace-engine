@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { Input } from "./form-controls";
+import { Field, Input } from "./form-controls";
 
 describe("Input", () => {
   it("toggles a password field between hidden and visible", async () => {
@@ -29,5 +29,23 @@ describe("Input", () => {
     fireEvent.wheel(input, { deltaY: 100 });
     expect(input).not.toHaveFocus();
     expect(input).toHaveValue(100);
+  });
+});
+
+describe("Field", () => {
+  it("marks a field whose control is required", () => {
+    render(
+      <>
+        <Field label="Name" htmlFor="n">
+          <Input id="n" required />
+        </Field>
+        <Field label="Notes" htmlFor="o">
+          <Input id="o" />
+        </Field>
+      </>,
+    );
+    expect(screen.getByText("Name").className).toContain("after:content-['*']");
+    expect(screen.getByText("Notes").className).not.toContain("after:content-['*']");
+    expect(screen.getByLabelText("Name")).toBeRequired();
   });
 });

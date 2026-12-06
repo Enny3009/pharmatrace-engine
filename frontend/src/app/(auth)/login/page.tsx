@@ -53,15 +53,20 @@ function LoginForm() {
       {params.get("expired") && (
         <p className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm">Your session ended. Please sign in again.</p>
       )}
+      {params.get("invited") && (
+        <p className="rounded-md border border-success/40 bg-success/10 px-3 py-2 text-sm">
+          Your account is ready. Sign in with your email and new password.
+        </p>
+      )}
       {params.get("reset") && (
         <p className="rounded-md border border-success/40 bg-success/10 px-3 py-2 text-sm">
           Password updated. Sign in with your new password.
         </p>
       )}
-      <Field label="Work email" htmlFor="email" error={errors.email?.message}>
+      <Field label="Work email" htmlFor="email" error={errors.email?.message} required>
         <Input id="email" type="email" autoComplete="username" aria-invalid={!!errors.email} {...register("email")} />
       </Field>
-      <Field label="Password" htmlFor="password" error={errors.password?.message}>
+      <Field label="Password" htmlFor="password" error={errors.password?.message} required>
         <Input id="password" type="password" autoComplete="current-password" aria-invalid={!!errors.password} {...register("password")} />
       </Field>
       <div className="flex justify-end">

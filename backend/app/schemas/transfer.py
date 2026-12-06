@@ -54,3 +54,7 @@ class InventoryAdjustmentRead(BaseModel):
     approved_by: uuid.UUID | None
     created_at: datetime
     approved_at: datetime | None
+    # What was counted, so lists can name it (filled in by the list endpoint).
+    product_id: uuid.UUID | None = None
+    batch_id: uuid.UUID | None = None
+    storage_location_id: uuid.UUID | None = None

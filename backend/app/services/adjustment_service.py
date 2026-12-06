@@ -1,9 +1,9 @@
 """
 Inventory adjustments (cycle-count corrections).
 
-Policy: variances below ``ADJUSTMENT_APPROVAL_THRESHOLD`` are applied immediately by the
-requester; variances at or above it open an approval request and are applied only when a
-*different* user with ``inventory.adjust.approve`` approves.
+Policy (the ADJUSTMENT_LIMIT rule; 10 units when no rule is on): variances up to the limit are
+applied immediately by the requester; larger ones open an approval request and are applied only
+when a *different* user with ``inventory.adjust.approve`` approves.
 
 Services flush but never commit; the API layer owns the transaction.
 """
@@ -25,8 +25,16 @@ from app.models.user import User
 from app.schemas.transfer import InventoryAdjustmentCreate
 from app.services.approval_service import ApprovalService
 from app.services.ledger_service import LedgerService
+from app.services.rule_service import RuleService
 
-ADJUSTMENT_APPROVAL_THRESHOLD = Decimal("10.0000")
+ADJUSTMENT_APPROVAL_THRESHOLD = Decimal("10.0000")  # built-in limit
+
+
+async def adjustment_limit(db: AsyncSession, organization_id: uuid.UUID) -> Decimal:
+    """Largest count difference that can be applied without a second person's approval."""
+    rule = await RuleService.effective(db, organization_id, "ADJUSTMENT_LIMIT")
+    raw = (rule.config if rule else {}).get("max_units_without_approval")
+    return ADJUSTMENT_APPROVAL_THRESHOLD if raw is None else Decimal(str(raw))
 
 
 class AdjustmentService:
@@ -67,7 +75,7 @@ class AdjustmentService:
             raise ResourceNotFound("Inventory record not found.")
 
         diff = payload.actual_quantity - inv.quantity_on_hand
-        needs_approval = abs(diff) >= ADJUSTMENT_APPROVAL_THRESHOLD
+        needs_approval = abs(diff) > await adjustment_limit(db, org)
 
         adj = InventoryAdjustment(
             organization_id=org,

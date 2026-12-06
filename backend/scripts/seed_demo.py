@@ -352,22 +352,16 @@ SUPPLIERS = [
 
 RULE_DESCRIPTIONS = {
     "Cold-chain threshold": (
-        "Opens an excursion when a reading stays out of range for 15 minutes; critical if it is 5 °C or more outside."
+        "Quarantines stock in a location out of range for 15 minutes, or at once if a reading is 5 °C or more outside."
     ),
-    "Expiry early warning": (
-        "Warns 90, 60 and 30 days before a batch expires."
-    ),
+    "Expiry early warning": ("Warns 90, 60, 30 and 7 days before a batch with stock expires."),
     "Large adjustment approval": (
-        "Stock count corrections over 10 units need a second person's approval."
+        "Stock count corrections of more than 10 units need a second person's approval."
     ),
-    "Approved suppliers only": (
-        "Purchase orders can only be placed with approved suppliers."
-    ),
-    "Low stock alert": (
-        "Alerts when a product falls to its reorder level."
-    ),
+    "Approved suppliers only": ("Purchase orders can only be placed with approved suppliers."),
+    "Low stock alert": ("Alerts buyers when a product's usable stock falls to its reorder level."),
     "Block transfers of quarantined stock": (
-        "Stops quarantined or recalled stock from being moved."
+        "Stops quarantined, recalled, rejected, expired or unreleased stock from being moved."
     ),
 }
 
@@ -568,6 +562,7 @@ class Seeder:
             )
             sid = self.sup[key] = sup["id"]
             if status in ("APPROVED", "SUSPENDED"):
+                qa.post(f"/suppliers/{sid}/review", {"comments": "Qualification dossier received."})
                 qa.post(
                     f"/suppliers/{sid}/approve",
                     {"comments": "GMP certificate and audit report verified."},
@@ -1317,7 +1312,7 @@ class Seeder:
             (
                 "Expiry early warning",
                 "EXPIRY_WINDOW",
-                {"warning_days": [90, 60, 30]},
+                {"warning_days": [90, 60, 30, 7]},
                 "MEDIUM",
                 True,
             ),
@@ -1339,9 +1334,9 @@ class Seeder:
             (
                 "Block transfers of quarantined stock",
                 "QUARANTINE_TRANSFER_BLOCK",
-                {"statuses": ["QUARANTINED", "RECALLED"]},
+                {"statuses": ["QUARANTINED", "RECALLED", "REJECTED", "EXPIRED", "PENDING"]},
                 "CRITICAL",
-                False,
+                True,
             ),
         ]
         for name, rtype, cfg, sev, enabled in rules:

@@ -8,7 +8,7 @@ Services flush but never commit; the API layer owns the transaction.
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import redis.asyncio as aioredis
@@ -16,8 +16,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import (
+    BatchNotAvailable,
     DomainError,
+    ExpiredBatch,
     InsufficientInventory,
+    QuarantinedBatch,
     ResourceNotFound,
     SeparationOfDutiesViolation,
 )
@@ -31,8 +34,52 @@ from app.models.user import User
 from app.models.warehouse import StorageLocation, Warehouse
 from app.schemas.transfer import StockTransferCreate
 from app.services.approval_service import ApprovalService
-from app.services.inventory_service import assert_batch_issuable
 from app.services.ledger_service import LedgerService
+from app.services.rule_service import RuleService
+
+
+async def assert_transfer_allowed(db: AsyncSession, batch: Batch) -> None:
+    """
+    Moving stock between locations is governed by the QUARANTINE_TRANSFER_BLOCK rule: batches in
+    a blocked state cannot be moved. Moving held stock never makes it usable; issuing it is
+    always refused (see ``assert_batch_issuable``).
+    """
+    held: list[str] = []
+    if batch.quality_status in ("QUARANTINED", "RECALLED", "REJECTED", "EXPIRED"):
+        held.append(batch.quality_status)
+    if batch.expiry_date <= date.today() and "EXPIRED" not in held:
+        held.append("EXPIRED")
+    if not held and (batch.quality_status != "APPROVED" or batch.release_status != "RELEASED"):
+        held.append("PENDING")
+    if not held:
+        return
+    rule = await RuleService.effective(db, batch.organization_id, "QUARANTINE_TRANSFER_BLOCK")
+    blocked = [h for h in held if rule is not None and h in rule.config.get("statuses", [])]
+    if not blocked:
+        return
+    state, details = blocked[0], {"batch_id": str(batch.id)}
+    if state == "QUARANTINED":
+        raise QuarantinedBatch(
+            f"Batch '{batch.batch_number}' is quarantined and cannot be transferred.",
+            details=details,
+        )
+    if state == "EXPIRED" and batch.quality_status != "EXPIRED":
+        raise ExpiredBatch(
+            f"Batch '{batch.batch_number}' expired on {batch.expiry_date.isoformat()} "
+            "and cannot be transferred.",
+            details={**details, "expiry_date": batch.expiry_date.isoformat()},
+        )
+    if state == "PENDING":
+        raise BatchNotAvailable(
+            f"Batch '{batch.batch_number}' has not been QA-released and cannot be transferred.",
+            code="BATCH_NOT_RELEASED",
+            details=details,
+        )
+    raise BatchNotAvailable(
+        f"Batch '{batch.batch_number}' is {state} and cannot be transferred.",
+        code=f"BATCH_{state}",
+        details=details,
+    )
 
 
 async def _tenant_location(
@@ -116,8 +163,7 @@ class TransferService:
         ).scalar_one_or_none()
         if batch is None:
             raise ResourceNotFound("Batch not found for this product.")
-        # Rule 3: quarantined / recalled / expired stock cannot be moved.
-        assert_batch_issuable(batch, operation="transferred")
+        await assert_transfer_allowed(db, batch)
 
         transfer = StockTransfer(
             organization_id=org,
@@ -253,7 +299,7 @@ class TransferService:
                     select(Batch).where(Batch.id == transfer.batch_id).with_for_update()
                 )
             ).scalar_one()
-            assert_batch_issuable(batch, operation="transferred")
+            await assert_transfer_allowed(db, batch)
 
             def _inv_stmt(location_id: uuid.UUID):  # noqa: ANN202
                 return (
@@ -302,6 +348,10 @@ class TransferService:
             src_inv.quantity_available = src_inv.quantity_on_hand - src_inv.quantity_reserved
             dst_inv.quantity_on_hand += transfer.quantity
             dst_inv.quantity_available = dst_inv.quantity_on_hand - dst_inv.quantity_reserved
+            # Held stock stays held at its new location.
+            held = min(transfer.quantity, src_inv.quantity_quarantined)
+            src_inv.quantity_quarantined -= held
+            dst_inv.quantity_quarantined += held
 
             common = {
                 "organization_id": org,

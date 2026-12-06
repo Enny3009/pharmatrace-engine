@@ -8,13 +8,33 @@ from app.schemas.auth import RoleRead
 
 class UserCreate(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=12, max_length=128)
+    password: str | None = Field(
+        None,
+        min_length=12,
+        max_length=128,
+        description=(
+            "Leave out to invite: the person gets an email with a link to set their own password. "
+            "An initial password is only for automated provisioning."
+        ),
+    )
     first_name: str = Field(..., min_length=1, max_length=100)
     last_name: str = Field(..., min_length=1, max_length=100)
     phone: str | None = Field(None, max_length=32)
     role_name: str = Field(
         ..., description="Name of an existing role in your organization", examples=["QA_OFFICER"]
     )
+
+
+class UserDirectoryEntry(BaseModel):
+    """Who someone is: enough to show a name and pick an assignee, nothing more."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    first_name: str
+    last_name: str
+    role: str
+    is_active: bool
 
 
 class UserUpdate(BaseModel):
@@ -46,3 +66,10 @@ class UserRead(BaseModel):
     locked_until: datetime | None = None
     role: RoleRead
     created_at: datetime
+
+
+class UserCreated(UserRead):
+    invitation_sent: bool = False
+    debug_invite_token: str | None = Field(
+        None, description="Only populated in development with EXPOSE_DEBUG_TOKENS=true."
+    )

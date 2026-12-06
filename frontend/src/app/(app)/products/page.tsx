@@ -186,7 +186,7 @@ function ProductForm({ product, open, onOpenChange }: { product: Product | null;
             <Field label="Manufacturer" htmlFor="p-manufacturer">
               <Input {...text("manufacturer")} />
             </Field>
-            <Field label="Dosage form" htmlFor="p-dosage_form">
+            <Field required label="Dosage form" htmlFor="p-dosage_form">
               <Select {...text("dosage_form")} disabled={!!product}>
                 {FORMS.map((d) => (
                   <option key={d} value={d}>
@@ -211,7 +211,7 @@ function ProductForm({ product, open, onOpenChange }: { product: Product | null;
                 ))}
               </Select>
             </Field>
-            <Field label="Storage condition" htmlFor="p-storage_type">
+            <Field required label="Storage condition" htmlFor="p-storage_type">
               <Select
                 id="p-storage_type"
                 value={form.storage_type}

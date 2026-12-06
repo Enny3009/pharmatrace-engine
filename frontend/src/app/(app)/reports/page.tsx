@@ -198,7 +198,7 @@ function ReportsView() {
           )
         }
       />
-      <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
+      <div className="grid min-w-0 gap-4">
         <div className="grid min-w-0 content-start gap-4">
           <div className="flex flex-wrap gap-2" role="tablist" aria-label="Report">
             {REPORTS.map((r) => (
@@ -217,7 +217,7 @@ function ReportsView() {
               </button>
             ))}
           </div>
-          <Card>
+          <Card className="min-w-0 overflow-hidden">
             <CardHeader>
               <div className="flex items-start justify-between gap-2">
                 <div>

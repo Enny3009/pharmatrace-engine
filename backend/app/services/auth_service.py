@@ -299,13 +299,8 @@ class AuthService:
             return None  # unknown or ambiguous: respond identically, reveal nothing
 
         user = users[0]
-        raw = secrets.token_urlsafe(32)
-        db.add(
-            PasswordResetToken(
-                user_id=user.id,
-                token_hash=_sha256(raw),
-                expires_at=_now() + timedelta(minutes=settings.PASSWORD_RESET_TOKEN_MINUTES),
-            )
+        raw = cls._password_token(
+            db, user, timedelta(minutes=settings.PASSWORD_RESET_TOKEN_MINUTES)
         )
         await LedgerService.record(
             db,
@@ -326,6 +321,36 @@ class AuthService:
             aggregate_type="USER",
             aggregate_id=user.id,
             payload={"user_id": user.id},
+        )
+        return raw
+
+    @staticmethod
+    def _password_token(db: AsyncSession, user: User, valid_for: timedelta) -> str:
+        """A single-use link token for setting a password. Only its hash is stored."""
+        raw = secrets.token_urlsafe(32)
+        db.add(
+            PasswordResetToken(
+                user_id=user.id, token_hash=_sha256(raw), expires_at=_now() + valid_for
+            )
+        )
+        return raw
+
+    @classmethod
+    async def issue_invite(cls, db: AsyncSession, user: User, inviter: User) -> str:
+        """
+        An invitation is a password-setting link with a longer life: the administrator never
+        chooses or sees the new person's password. Returns the raw token for the email task.
+        """
+        raw = cls._password_token(db, user, timedelta(hours=settings.INVITE_TOKEN_HOURS))
+        await LedgerService.record(
+            db,
+            organization_id=user.organization_id,
+            user_id=inviter.id,
+            action="USER_INVITE_SENT",
+            entity_type="USER",
+            entity_id=user.id,
+            old_values=None,
+            new_values={"email": user.email, "expires_in_hours": settings.INVITE_TOKEN_HOURS},
         )
         return raw
 

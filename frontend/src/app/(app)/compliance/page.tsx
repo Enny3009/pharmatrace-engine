@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, ShieldCheck } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
+import { type ChangeEvent, Suspense, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/app/shell";
@@ -16,7 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { type Schemas, api, unwrap } from "@/lib/api/client";
 import { Can, useCan } from "@/lib/auth";
-import { clean, useUrlState, useUsers } from "@/lib/hooks";
+import { clean, useLabels, useLocationOptions, useSuppliers, useUrlState, useUsers } from "@/lib/hooks";
 import { ago, dateTime, humanize, shortId } from "@/lib/utils";
 
 type Incident = Schemas["ComplianceIncidentRead"];
@@ -41,14 +41,54 @@ const RULE_TYPES: Schemas["ComplianceRuleCreate"]["rule_type"][] = [
   "LOW_STOCK",
   "QUARANTINE_TRANSFER_BLOCK",
 ];
-const RULE_EXAMPLES: Record<string, string> = {
-  TEMPERATURE_THRESHOLD: '{ "min": 2, "max": 8 }',
-  EXPIRY_WINDOW: '{ "days": 30 }',
-  ADJUSTMENT_LIMIT: '{ "max_variance": 10 }',
-  SUPPLIER_VERIFICATION: '{ "require_approved": true }',
-  LOW_STOCK: '{ "threshold": 100 }',
-  QUARANTINE_TRANSFER_BLOCK: "{}",
+type RuleType = (typeof RULE_TYPES)[number];
+type RuleConfig = Record<string, unknown>;
+/** Batch states a transfer rule can block; "PENDING" covers any batch not yet QA-released. */
+const BLOCKABLE: [string, string][] = [
+  ["QUARANTINED", "Quarantined"],
+  ["RECALLED", "Recalled"],
+  ["REJECTED", "Rejected"],
+  ["EXPIRED", "Expired"],
+  ["PENDING", "Not yet QA-released"],
+];
+/** Starting settings for each kind of rule: the same built-in defaults the server uses. */
+const RULE_DEFAULTS: Record<RuleType, RuleConfig> = {
+  TEMPERATURE_THRESHOLD: { tolerance_minutes: 15, critical_delta_c: 5 },
+  EXPIRY_WINDOW: { warning_days: [90, 60, 30, 7] },
+  ADJUSTMENT_LIMIT: { max_units_without_approval: 10 },
+  SUPPLIER_VERIFICATION: { require_status: "APPROVED" },
+  LOW_STOCK: { use_product_reorder_level: true },
+  QUARANTINE_TRANSFER_BLOCK: { statuses: BLOCKABLE.map(([s]) => s) },
 };
+/** What each kind of rule does, and what happens when it is off. Mirrors app/services/rule_service.py. */
+const RULE_EFFECT: Record<RuleType, { on: string; off: string }> = {
+  TEMPERATURE_THRESHOLD: {
+    on: "Quarantines stock in a location once it has been out of range for the minutes set, or at once if a reading is further out than the critical margin.",
+    off: "The built-in limits apply (15 minutes, 5 °C). Cold-chain monitoring itself never stops.",
+  },
+  EXPIRY_WINDOW: {
+    on: "Sends a warning at each number of days before a batch with stock expires.",
+    off: "No early warnings. Expired batches are still blocked automatically.",
+  },
+  ADJUSTMENT_LIMIT: {
+    on: "Stock count corrections up to this many units apply at once; bigger ones wait for a second person to approve.",
+    off: "The built-in limit applies (10 units).",
+  },
+  SUPPLIER_VERIFICATION: {
+    on: "Purchase orders can only be placed with approved, active suppliers.",
+    off: "Cannot be turned off: GMP requires it.",
+  },
+  LOW_STOCK: {
+    on: "Alerts buyers when a product's usable stock falls to its reorder level.",
+    off: "No low-stock alerts. The Inventory page still shows low stock.",
+  },
+  QUARANTINE_TRANSFER_BLOCK: {
+    on: "Batches in the ticked states cannot be moved between locations.",
+    off: "Held batches can be moved (for example into a quarantine cage) but can still never be issued.",
+  },
+};
+/** Only these rules send alerts, so only they use a severity. */
+const ALERT_RULES: RuleType[] = ["EXPIRY_WINDOW", "LOW_STOCK"];
 const DEFAULTS = {
   tab: "incidents",
   page: "1",
@@ -58,7 +98,7 @@ const DEFAULTS = {
 };
 
 const SETTING_LABELS: Record<string, string> = {
-  tolerance_minutes: "Out of range for (minutes)",
+  tolerance_minutes: "Quarantine after (minutes)",
   critical_delta_c: "Critical if outside by (°C)",
   warning_days: "Warn before expiry (days)",
   max_units_without_approval: "Units allowed without approval",
@@ -69,9 +109,10 @@ const SETTING_LABELS: Record<string, string> = {
 
 /** A rule's settings as readable label/value pairs instead of raw JSON. */
 function ruleSettings(config: Record<string, unknown> | null | undefined): [string, string][] {
+  const label = (x: unknown) => (typeof x === "string" ? (BLOCKABLE.find(([s]) => s === x)?.[1] ?? humanize(x)) : String(x));
   return Object.entries(config ?? {}).map(([k, v]) => {
     const value = Array.isArray(v)
-      ? v.map((x) => (typeof x === "string" ? humanize(x) : String(x))).join(", ")
+      ? v.map(label).join(", ")
       : typeof v === "boolean"
         ? v
           ? "Yes"
@@ -89,7 +130,7 @@ function useUserName() {
     users: users.data?.items ?? [],
     name: (id: string | null | undefined) => {
       if (!id) return "-";
-      const u = users.data?.items.find((x) => x.id === id);
+      const u = users.data?.all.find((x) => x.id === id);
       return u ? `${u.first_name} ${u.last_name}` : shortId(id);
     },
   };
@@ -97,18 +138,58 @@ function useUserName() {
 
 /* ---------------------------------------------------------------- incidents */
 
+const RECORD_TYPES = ["BATCH", "PURCHASE_ORDER", "GOODS_RECEIPT", "SUPPLIER", "STORAGE_LOCATION", "TEMPERATURE_EXCURSION"] as const;
+type RecordType = (typeof RECORD_TYPES)[number];
+
+/** Records of one kind, by number or name, so an incident is linked by picking rather than pasting an ID. */
+function useRecordOptions(type: RecordType) {
+  const { locationLabel } = useLabels();
+  const suppliers = useSuppliers();
+  const query = useQuery({
+    queryKey: ["incident-records", type],
+    enabled: type !== "SUPPLIER" && type !== "STORAGE_LOCATION",
+    queryFn: async (): Promise<{ id: string; label: string }[]> => {
+      const q = { params: { query: { limit: 100, sort_order: "desc" as const } } };
+      switch (type) {
+        case "BATCH":
+          return (await unwrap(api.GET("/api/v1/batches", q))).items.map((b) => ({ id: b.id, label: b.batch_number }));
+        case "PURCHASE_ORDER":
+          return (await unwrap(api.GET("/api/v1/purchase-orders", q))).items.map((p) => ({ id: p.id, label: p.po_number }));
+        case "GOODS_RECEIPT":
+          return (await unwrap(api.GET("/api/v1/goods-receipts", q))).items.map((r) => ({ id: r.id, label: r.receipt_number }));
+        case "TEMPERATURE_EXCURSION":
+          return (await unwrap(api.GET("/api/v1/temperature/excursions", q))).items.map((x) => ({
+            id: x.id,
+            label: `${locationLabel(x.storage_location_id)} · ${dateTime(x.started_at)} · ${humanize(x.severity)}`,
+          }));
+        default:
+          return [];
+      }
+    },
+  });
+  const locations = useLocationOptions("all");
+  if (type === "SUPPLIER")
+    return {
+      loading: suppliers.isLoading,
+      options: suppliers.data?.items.map((s) => ({ id: s.id, label: `${s.name} (${s.supplier_code})` })) ?? [],
+    };
+  if (type === "STORAGE_LOCATION") return { loading: false, options: locations.map((l) => ({ id: l.id, label: l.label })) };
+  return { loading: query.isLoading, options: query.data ?? [] };
+}
+
 function NewIncident({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
   const { users } = useUserName();
   const blank = {
     incident_type: "BATCH_ISSUE" as (typeof INCIDENT_TYPES)[number],
     severity: "MEDIUM" as Severity,
-    reference_type: "BATCH",
+    reference_type: "BATCH" as RecordType,
     reference_id: "",
     description: "",
     assigned_to: "",
   };
   const [form, setForm] = useState(blank);
+  const records = useRecordOptions(form.reference_type);
   useEffect(() => {
     if (open) setForm(blank);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -143,7 +224,7 @@ function NewIncident({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Type" htmlFor="inc-type">
+            <Field required label="Type" htmlFor="inc-type">
               <Select
                 id="inc-type"
                 value={form.incident_type}
@@ -161,7 +242,7 @@ function NewIncident({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
                 ))}
               </Select>
             </Field>
-            <Field label="Severity" htmlFor="inc-sev">
+            <Field required label="Severity" htmlFor="inc-sev">
               <Select id="inc-sev" value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value as Severity })}>
                 {SEVERITIES.map((s) => (
                   <option key={s} value={s}>
@@ -170,39 +251,35 @@ function NewIncident({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
                 ))}
               </Select>
             </Field>
-            <Field label="Related record type" htmlFor="inc-rt">
-              <Select id="inc-rt" value={form.reference_type} onChange={(e) => setForm({ ...form, reference_type: e.target.value })}>
-                {[
-                  "BATCH",
-                  "INVENTORY",
-                  "PURCHASE_ORDER",
-                  "GOODS_RECEIPT",
-                  "SUPPLIER",
-                  "TEMPERATURE_EXCURSION",
-                  "STORAGE_LOCATION",
-                  "OTHER",
-                ].map((t) => (
+            <Field required label="Related record type" htmlFor="inc-rt">
+              <Select
+                id="inc-rt"
+                value={form.reference_type}
+                onChange={(e) => setForm({ ...form, reference_type: e.target.value as RecordType, reference_id: "" })}
+              >
+                {RECORD_TYPES.map((t) => (
                   <option key={t} value={t}>
                     {humanize(t)}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label="Related record ID" htmlFor="inc-rid" hint="UUID of the batch, PO, etc.">
-              <Input
-                id="inc-rid"
-                value={form.reference_id}
-                onChange={(e) => setForm({ ...form, reference_id: e.target.value.trim() })}
-                required
-                pattern="[0-9a-fA-F-]{36}"
-              />
+            <Field label="Related record" htmlFor="inc-rid">
+              <Select id="inc-rid" value={form.reference_id} onChange={(e) => setForm({ ...form, reference_id: e.target.value })} required>
+                <option value="">{records.loading ? "Loading…" : records.options.length ? "Select…" : "None found"}</option>
+                {records.options.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
             </Field>
             <Field label="Assign to" htmlFor="inc-as">
               <Select id="inc-as" value={form.assigned_to} onChange={(e) => setForm({ ...form, assigned_to: e.target.value })}>
                 <option value="">Unassigned</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.first_name} {u.last_name} ({humanize(u.role.name)})
+                    {u.first_name} {u.last_name} ({humanize(u.role)})
                   </option>
                 ))}
               </Select>
@@ -303,7 +380,7 @@ function IncidentDialog({ incident, onClose }: { incident: Incident | null; onCl
 
             {canManage && live && (
               <div className="grid gap-2 border-t pt-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-                <Field label="Assign to" htmlFor="ia-user">
+                <Field required label="Assign to" htmlFor="ia-user">
                   <Select id="ia-user" value={assignee} onChange={(e) => setAssignee(e.target.value)}>
                     <option value="">Select…</option>
                     {users.map((u) => (
@@ -327,7 +404,7 @@ function IncidentDialog({ incident, onClose }: { incident: Incident | null; onCl
               </div>
             )}
             {canResolve && live && (
-              <Field label="Resolution: root cause and CAPA" htmlFor="ir-res">
+              <Field required label="Resolution: root cause and CAPA" htmlFor="ir-res">
                 <Textarea id="ir-res" rows={3} value={resolution} onChange={(e) => setResolution(e.target.value)} />
               </Field>
             )}
@@ -472,34 +549,161 @@ function IncidentsTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof 
 
 /* ---------------------------------------------------------------- rules */
 
+/** What is wrong with a rule's settings, in words, or null. */
+function configProblem(type: RuleType, c: RuleConfig): string | null {
+  const between = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+  const whole = (v: unknown, lo: number, hi: number) => between(v, lo, hi) && Number.isInteger(v);
+  switch (type) {
+    case "TEMPERATURE_THRESHOLD":
+      if (!whole(c.tolerance_minutes, 1, 1440)) return "Minutes out of range must be a whole number from 1 to 1440.";
+      return between(c.critical_delta_c, 0.5, 50) ? null : "The critical margin must be between 0.5 and 50 °C.";
+    case "EXPIRY_WINDOW": {
+      const days = Array.isArray(c.warning_days) ? (c.warning_days as unknown[]) : [];
+      if (!days.length || !days.every((d) => whole(d, 1, 730))) return "Enter whole numbers of days from 1 to 730, for example 90, 60, 30.";
+      return new Set(days).size === days.length ? null : "Each number of days can only appear once.";
+    }
+    case "ADJUSTMENT_LIMIT":
+      return between(c.max_units_without_approval, 0, 1_000_000) ? null : "Enter a number of units, 0 or more.";
+    case "QUARANTINE_TRANSFER_BLOCK":
+      return Array.isArray(c.statuses) && c.statuses.length > 0 ? null : "Pick at least one batch status.";
+    default:
+      return null;
+  }
+}
+
+/** Plain form fields for each kind of rule, instead of raw JSON. */
+function RuleSettings({ type, value, onChange }: { type: RuleType; value: RuleConfig; onChange: (v: RuleConfig) => void }) {
+  const num = (key: string, min = 1, step = "any") => ({
+    type: "number" as const,
+    min,
+    step,
+    required: true,
+    value: value[key] === undefined || value[key] === null ? "" : String(value[key]),
+    onChange: (e: ChangeEvent<HTMLInputElement>) => onChange({ ...value, [key]: e.target.value === "" ? null : Number(e.target.value) }),
+  });
+  switch (type) {
+    case "TEMPERATURE_THRESHOLD":
+      return (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Quarantine after out of range for (minutes)" htmlFor="rc-tol" hint="Stock in the location is then quarantined">
+            <Input id="rc-tol" {...num("tolerance_minutes", 1, "1")} />
+          </Field>
+          <Field label="Critical if outside the range by (°C)" htmlFor="rc-delta" hint="Quarantines at once, without waiting">
+            <Input id="rc-delta" {...num("critical_delta_c", 0.5)} />
+          </Field>
+        </div>
+      );
+    case "EXPIRY_WINDOW": {
+      const days = Array.isArray(value.warning_days) ? (value.warning_days as number[]) : [];
+      return (
+        <Field label="Warn before expiry (days)" htmlFor="rc-days" hint="One or more, separated by commas" required>
+          <Input
+            id="rc-days"
+            defaultValue={days.join(", ")}
+            placeholder="90, 60, 30"
+            onChange={(e) =>
+              onChange({
+                ...value,
+                warning_days: e.target.value
+                  .split(",")
+                  .map((x) => x.trim())
+                  .filter(Boolean)
+                  .map(Number),
+              })
+            }
+          />
+        </Field>
+      );
+    }
+    case "ADJUSTMENT_LIMIT":
+      return (
+        <Field label="Units a count may change without approval" htmlFor="rc-max" hint="Larger differences need a second person">
+          <Input id="rc-max" {...num("max_units_without_approval", 0)} />
+        </Field>
+      );
+    case "SUPPLIER_VERIFICATION":
+      return (
+        <Field label="Purchase orders only to suppliers that are" htmlFor="rc-sup" required>
+          <Select
+            id="rc-sup"
+            value={String(value.require_status ?? "APPROVED")}
+            onChange={(e) => onChange({ ...value, require_status: e.target.value })}
+          >
+            <option value="APPROVED">Approved</option>
+          </Select>
+        </Field>
+      );
+    case "LOW_STOCK":
+      return (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="size-4 accent-[var(--primary)]"
+            checked={value.use_product_reorder_level !== false}
+            onChange={(e) => onChange({ ...value, use_product_reorder_level: e.target.checked })}
+          />
+          Alert when usable stock reaches each product&apos;s own reorder level
+        </label>
+      );
+    case "QUARANTINE_TRANSFER_BLOCK": {
+      const picked = new Set(Array.isArray(value.statuses) ? (value.statuses as string[]) : []);
+      return (
+        <div className="grid gap-2">
+          <p className="text-sm">Block transfers of batches that are:</p>
+          <div className="flex flex-wrap gap-4">
+            {BLOCKABLE.map(([s, label]) => (
+              <label key={s} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-[var(--primary)]"
+                  checked={picked.has(s)}
+                  onChange={(e) => {
+                    const next = new Set(picked);
+                    if (e.target.checked) next.add(s);
+                    else next.delete(s);
+                    onChange({ ...value, statuses: BLOCKABLE.map(([x]) => x).filter((x) => next.has(x)) });
+                  }}
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    default:
+      return null;
+  }
+}
+
 function RuleForm({ rule, open, onOpenChange }: { rule: Rule | null; open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
   const [form, setForm] = useState({
     name: "",
     description: "",
-    rule_type: RULE_TYPES[0]!,
+    rule_type: RULE_TYPES[0]! as RuleType,
     severity: "MEDIUM" as Severity,
-    configuration: RULE_EXAMPLES.TEMPERATURE_THRESHOLD!,
+    configuration: RULE_DEFAULTS.TEMPERATURE_THRESHOLD as RuleConfig,
   });
-  const [jsonError, setJsonError] = useState<string | null>(null);
+  const [configError, setConfigError] = useState<string | null>(null);
   useEffect(() => {
     if (!open) return;
-    setJsonError(null);
+    setConfigError(null);
     setForm(
       rule
         ? {
             name: rule.name,
             description: rule.description ?? "",
-            rule_type: rule.rule_type as (typeof RULE_TYPES)[number],
+            rule_type: rule.rule_type as RuleType,
             severity: rule.severity as Severity,
-            configuration: JSON.stringify(rule.configuration, null, 2),
+            configuration: { ...RULE_DEFAULTS[rule.rule_type as RuleType], ...rule.configuration },
           }
         : {
             name: "",
             description: "",
             rule_type: RULE_TYPES[0]!,
             severity: "MEDIUM",
-            configuration: RULE_EXAMPLES.TEMPERATURE_THRESHOLD!,
+            configuration: RULE_DEFAULTS.TEMPERATURE_THRESHOLD,
           },
     );
   }, [open, rule]);
@@ -542,36 +746,30 @@ function RuleForm({ rule, open, onOpenChange }: { rule: Rule | null; open: boole
           className="grid gap-4"
           onSubmit={(e) => {
             e.preventDefault();
-            try {
-              const parsed = JSON.parse(form.configuration) as unknown;
-              if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Configuration must be a JSON object");
-              setJsonError(null);
-              save.mutate(parsed as Record<string, unknown>);
-            } catch (err) {
-              setJsonError(err instanceof Error ? err.message : "Invalid JSON");
-            }
+            const problem = configProblem(form.rule_type, form.configuration);
+            setConfigError(problem);
+            if (!problem) save.mutate(form.configuration);
           }}
         >
           <DialogHeader>
             <DialogTitle>{rule ? "Edit rule" : "New compliance rule"}</DialogTitle>
-            <DialogDescription>Rules are evaluated by the compliance worker; violations raise incidents automatically.</DialogDescription>
+            <DialogDescription>
+              Rules set the limits the system&apos;s own checks use. Only one rule of each type can be on at a time.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Name" htmlFor="r-name">
               <Input id="r-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
             </Field>
-            <Field label="Type" htmlFor="r-type">
+            <Field required label="Type" htmlFor="r-type">
               <Select
                 id="r-type"
                 value={form.rule_type}
                 disabled={!!rule}
                 onChange={(e) => {
-                  const t = e.target.value as (typeof RULE_TYPES)[number];
-                  setForm({
-                    ...form,
-                    rule_type: t,
-                    configuration: RULE_EXAMPLES[t] ?? "{}",
-                  });
+                  const t = e.target.value as RuleType;
+                  setConfigError(null);
+                  setForm({ ...form, rule_type: t, configuration: RULE_DEFAULTS[t] });
                 }}
               >
                 {RULE_TYPES.map((t) => (
@@ -581,28 +779,40 @@ function RuleForm({ rule, open, onOpenChange }: { rule: Rule | null; open: boole
                 ))}
               </Select>
             </Field>
-            <Field label="Severity of violations" htmlFor="r-sev">
-              <Select id="r-sev" value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value as Severity })}>
-                {SEVERITIES.map((s) => (
-                  <option key={s} value={s}>
-                    {humanize(s)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Description" htmlFor="r-desc">
+            {ALERT_RULES.includes(form.rule_type) && (
+              <Field required label="Alert severity" htmlFor="r-sev" hint="How urgent the alerts this rule sends are">
+                <Select id="r-sev" value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value as Severity })}>
+                  {SEVERITIES.map((s) => (
+                    <option key={s} value={s}>
+                      {humanize(s)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
+            <Field label="Description" htmlFor="r-desc" className={ALERT_RULES.includes(form.rule_type) ? undefined : "sm:col-span-2"}>
               <Input id="r-desc" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </Field>
           </div>
-          <Field label="Configuration (JSON)" htmlFor="r-conf" error={jsonError ?? undefined}>
-            <Textarea
-              id="r-conf"
-              rows={5}
-              className="font-mono text-xs"
+          <div className="grid gap-1 rounded-lg bg-muted/50 p-3 text-sm">
+            <p>{RULE_EFFECT[form.rule_type].on}</p>
+            <p className="text-muted-foreground">
+              <span className="font-medium">When off:</span> {RULE_EFFECT[form.rule_type].off}
+            </p>
+          </div>
+          <fieldset className="grid gap-3 rounded-lg border p-4">
+            <legend className="px-1 text-sm font-medium">Settings</legend>
+            <RuleSettings
+              type={form.rule_type}
               value={form.configuration}
-              onChange={(e) => setForm({ ...form, configuration: e.target.value })}
+              onChange={(configuration) => setForm({ ...form, configuration })}
             />
-          </Field>
+            {configError && (
+              <p role="alert" className="text-xs text-destructive">
+                {configError}
+              </p>
+            )}
+          </fieldset>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
@@ -643,18 +853,6 @@ function RulesTab() {
           ),
     onSuccess: (r) => {
       toast.success(`${r.name} turned ${r.enabled ? "on" : "off"}`);
-      void qc.invalidateQueries({ queryKey: ["rules"] });
-    },
-  });
-  const remove = useMutation({
-    mutationFn: (r: Rule) =>
-      unwrap(
-        api.DELETE("/api/v1/compliance/rules/{rule_id}", {
-          params: { path: { rule_id: r.id } },
-        }),
-      ),
-    onSuccess: () => {
-      toast.success("Rule deleted");
       void qc.invalidateQueries({ queryKey: ["rules"] });
     },
   });
@@ -702,20 +900,45 @@ function RulesTab() {
                   ))}
                 </TD>
                 <TD>
-                  <StatusBadge status={r.severity} />
+                  {ALERT_RULES.includes(r.rule_type as RuleType) ? (
+                    <StatusBadge status={r.severity} />
+                  ) : (
+                    <span className="text-muted-foreground" title="This rule sends no alerts, so it has no severity">
+                      —
+                    </span>
+                  )}
                 </TD>
-                <TD>{r.enabled ? <Badge tone="success">On</Badge> : <Badge>Off</Badge>}</TD>
+                <TD className="max-w-64">
+                  {r.rule_type === "SUPPLIER_VERIFICATION" && r.enabled ? (
+                    <Badge tone="success" title={RULE_EFFECT.SUPPLIER_VERIFICATION.off}>
+                      Always on
+                    </Badge>
+                  ) : r.enabled ? (
+                    <Badge tone="success">On</Badge>
+                  ) : (
+                    <>
+                      <Badge>Off</Badge>
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        When off: {RULE_EFFECT[r.rule_type as RuleType]?.off}
+                      </span>
+                    </>
+                  )}
+                </TD>
                 <TD className="whitespace-nowrap text-right">
                   {canManage && (
                     <>
-                      <Button size="sm" variant="ghost" onClick={() => toggle.mutate(r)}>
-                        {r.enabled ? "Disable" : "Enable"}
-                      </Button>
+                      {!(r.rule_type === "SUPPLIER_VERIFICATION" && r.enabled) && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          loading={toggle.isPending && toggle.variables?.id === r.id}
+                          onClick={() => toggle.mutate(r)}
+                        >
+                          {r.enabled ? "Turn off" : "Turn on"}
+                        </Button>
+                      )}
                       <Button size="sm" variant="ghost" onClick={() => setForm({ open: true, rule: r })}>
                         Edit
-                      </Button>
-                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => remove.mutate(r)}>
-                        Delete
                       </Button>
                     </>
                   )}
@@ -736,7 +959,7 @@ function ComplianceView() {
     <>
       <PageHeader
         title="Compliance"
-        description="Quality incidents from report to corrective action (CAPA) and closure, and the rules that raise them automatically."
+        description="Quality incidents from report to corrective action (CAPA) and closure, and the rules that set the limits of the system's checks."
       />
       <Card>
         <CardHeader>

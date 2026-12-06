@@ -204,7 +204,9 @@ async def update_batch(
     mfg = changes.get("manufacturing_date", batch.manufacturing_date)
     exp = changes.get("expiry_date", batch.expiry_date)
     if exp <= mfg:
-        raise DomainError("The expiry date must be after the manufacturing date.", code="INVALID_DATES")
+        raise DomainError(
+            "The expiry date must be after the manufacturing date.", code="INVALID_DATES"
+        )
     diff = {k: v for k, v in changes.items() if getattr(batch, k) != v}
     if diff:
         old = {k: getattr(batch, k) for k in diff}
@@ -673,10 +675,8 @@ async def release_batch(
             GoodsReceipt.organization_id == current_user.organization_id,
         )
     )
-    involved_user_ids = set((await db.execute(stmt_receivers)).scalars().all())
-    if batch.created_by is not None:
-        involved_user_ids.add(batch.created_by)
-    if current_user.id in involved_user_ids:
+    receiver_ids = set((await db.execute(stmt_receivers)).scalars().all())
+    if current_user.id in receiver_ids or current_user.id == batch.created_by:
         await AuditService.append_audit_entry(
             db=db,
             organization_id=current_user.organization_id,
@@ -689,9 +689,13 @@ async def release_batch(
             request_id=get_request_id(),
         )
         await db.commit()
+        role = (
+            "received the goods for this batch"
+            if current_user.id in receiver_ids
+            else "inspected and accepted this batch"
+        )
         raise SeparationOfDutiesViolation(
-            "Separation of Duties violation: an operator who received or created this batch "
-            "cannot sign its final release."
+            f"Separation of duties: you {role}, so another person must sign its final release."
         )
 
     old_values = {

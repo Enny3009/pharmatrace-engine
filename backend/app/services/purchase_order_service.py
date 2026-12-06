@@ -68,7 +68,7 @@ class PurchaseOrderService:
         ).scalar_one_or_none()
         if supplier is None:
             raise ResourceNotFound("Supplier not found.")
-        # Compliance rule: only qualified, active suppliers may receive purchase orders.
+        # SUPPLIER_VERIFICATION: required by GMP, so always enforced whatever the rule says.
         if supplier.compliance_status != "APPROVED" or supplier.status != "ACTIVE":
             raise ComplianceViolation(
                 "Purchase orders can only be raised against approved, active suppliers.",

@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     # relying on email delivery. Refused at startup unless ENVIRONMENT=development.
     EXPOSE_DEBUG_TOKENS: bool = False
     PASSWORD_RESET_TOKEN_MINUTES: int = 30
+    INVITE_TOKEN_HOURS: int = 72
     MAX_FAILED_LOGINS: int = 5
     LOCKOUT_MINUTES: int = 15
     APP_NAME: str = "PharmaTrace Enterprise"

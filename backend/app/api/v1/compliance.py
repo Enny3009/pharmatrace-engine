@@ -27,6 +27,7 @@ from app.schemas.compliance import (
     IncidentResolutionRequest,
 )
 from app.services.ledger_service import LedgerService
+from app.services.rule_service import ALWAYS_ON, RuleService, validate_config
 
 router = APIRouter(prefix="/compliance", tags=["Regulatory Compliance Incidents & Rules"])
 
@@ -72,7 +73,9 @@ async def list_incidents(
     )
     if status_filter:
         # Comma-separated, so the dashboard can link to everything still open (OPEN,ASSIGNED).
-        stmt = stmt.where(ComplianceIncident.status.in_([s.strip().upper() for s in status_filter.split(",")]))
+        stmt = stmt.where(
+            ComplianceIncident.status.in_([s.strip().upper() for s in status_filter.split(",")])
+        )
     if severity:
         stmt = stmt.where(ComplianceIncident.severity == severity.upper())
     if incident_type:
@@ -353,6 +356,9 @@ async def create_rule(
     ).scalar_one_or_none()
     if clash is not None:
         raise DuplicateRequest(f"Rule '{payload.name}' already exists.", code="RULE_EXISTS")
+    payload.configuration = validate_config(payload.rule_type, payload.configuration)
+    if payload.enabled:
+        await RuleService.assert_single_enabled(db, current_user.organization_id, payload.rule_type)
     rule = ComplianceRule(organization_id=current_user.organization_id, **payload.model_dump())
     db.add(rule)
     await db.flush()
@@ -390,6 +396,8 @@ async def update_rule(
         db, ComplianceRule, rule_id, current_user.organization_id, label="Rule", lock=True
     )
     changes = payload.model_dump(exclude_unset=True)
+    if changes.get("configuration") is not None:
+        changes["configuration"] = validate_config(rule.rule_type, changes["configuration"])
     old = {k: getattr(rule, k) for k in changes}
     for key, value in changes.items():
         setattr(rule, key, value)
@@ -411,6 +419,17 @@ async def _toggle(
         raise DomainError(
             f"Rule is already {'enabled' if enabled else 'disabled'}.",
             code="NO_CHANGE",
+            status_code=409,
+        )
+    if enabled:
+        await RuleService.assert_single_enabled(
+            db, user.organization_id, rule.rule_type, exclude=rule.id
+        )
+    elif rule.rule_type in ALWAYS_ON:
+        raise DomainError(
+            "Supplier verification is required by GMP and cannot be turned off. "
+            "Purchase orders are only ever placed with approved, active suppliers.",
+            code="RULE_REQUIRED",
             status_code=409,
         )
     rule.enabled = enabled

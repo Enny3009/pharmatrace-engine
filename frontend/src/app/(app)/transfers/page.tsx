@@ -16,22 +16,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/menus";
 import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, TableSkeleton } from "@/components/ui/table";
 import { api, unwrap } from "@/lib/api/client";
 import { useCan, useMe } from "@/lib/auth";
-import { clean, useBatchesById, useLabels, useUrlState, useUsers } from "@/lib/hooks";
+import { clean, useBatchesById, useLabels, useUrlState, useUserName } from "@/lib/hooks";
 import { cn, dateTime, humanize, qty, shortId } from "@/lib/utils";
 import { ProductCell } from "@/components/app/product-cell";
 
 const DEFAULTS = { tab: "transfers", page: "1", status: "", highlight: "" };
 type Pending =
   { kind: "transfer-approve" | "transfer-cancel"; id: string } | { kind: "adjustment-approve" | "adjustment-reject"; id: string };
-
-function useUserName() {
-  const users = useUsers();
-  return (id: string | null) => {
-    if (!id) return "-";
-    const u = users.data?.items.find((x) => x.id === id);
-    return u ? `${u.first_name} ${u.last_name}` : shortId(id);
-  };
-}
 
 function TransfersTable({
   status,
@@ -126,8 +117,8 @@ function TransfersTable({
                   <StatusBadge status={t.status} />
                 </TD>
                 <TD className="text-right whitespace-nowrap">
-                  {t.status === "PENDING" && canApprove && mine && (
-                    <span className="text-xs text-muted-foreground">Needs another person to approve</span>
+                  {t.status === "PENDING" && mine && (
+                    <span className="mr-1 text-xs text-muted-foreground">Waiting for another person to approve</span>
                   )}
                   {t.status === "PENDING" && canApprove && !mine && (
                     <Button size="sm" variant="outline" onClick={() => onAction({ kind: "transfer-approve", id: t.id })}>
@@ -186,6 +177,7 @@ function AdjustmentsTable({
 }) {
   const { data: me } = useMe();
   const userName = useUserName();
+  const { product, locationLabel } = useLabels();
   const canApprove = useCan("inventory.adjust.approve");
   const list = useQuery({
     queryKey: ["adjustments", "list", status, page],
@@ -197,6 +189,8 @@ function AdjustmentsTable({
       ),
   });
 
+  const batchNumbers = useBatchesById(list.data?.items.flatMap((a) => (a.batch_id ? [a.batch_id] : [])) ?? []);
+
   if (list.isLoading) return <TableSkeleton />;
   if (list.isError) return <ErrorState error={list.error} onRetry={() => void list.refetch()} />;
   if (!list.data?.items.length)
@@ -207,7 +201,7 @@ function AdjustmentsTable({
       <Table>
         <THead>
           <TR>
-            <TH>Inventory row</TH>
+            <TH>Product, batch and location</TH>
             <TH className="text-right">System</TH>
             <TH className="text-right">Counted</TH>
             <TH className="text-right">Variance</TH>
@@ -223,7 +217,22 @@ function AdjustmentsTable({
             const mine = a.requested_by === me?.id;
             return (
               <TR key={a.id} className={cn(highlight === a.id && "bg-primary/5")}>
-                <TD className="font-mono text-xs">{shortId(a.inventory_id)}</TD>
+                <TD>
+                  {a.product_id ? (
+                    <ProductCell {...product(a.product_id)}>
+                      <span className="mt-0.5 block font-mono text-xs text-muted-foreground">
+                        {a.batch_id && (
+                          <Link href={`/batches/${a.batch_id}`} className="text-primary hover:underline">
+                            Batch {batchNumbers.data?.[a.batch_id]?.batch_number ?? "…"}
+                          </Link>
+                        )}
+                        {a.storage_location_id && <> · {locationLabel(a.storage_location_id)}</>}
+                      </span>
+                    </ProductCell>
+                  ) : (
+                    <span className="font-mono text-xs">{shortId(a.inventory_id)}</span>
+                  )}
+                </TD>
                 <TD className="text-right tabular">{qty(a.requested_quantity)}</TD>
                 <TD className="text-right tabular">{qty(a.actual_quantity)}</TD>
                 <TD className={cn("text-right tabular font-medium", diff < 0 ? "text-destructive" : diff > 0 && "text-success")}>
@@ -241,8 +250,8 @@ function AdjustmentsTable({
                   <StatusBadge status={a.status} />
                 </TD>
                 <TD className="text-right whitespace-nowrap">
-                  {a.status === "PENDING" && canApprove && mine && (
-                    <span className="text-xs text-muted-foreground">Needs another person to approve</span>
+                  {a.status === "PENDING" && mine && (
+                    <span className="text-xs text-muted-foreground">Waiting for another person to approve</span>
                   )}
                   {a.status === "PENDING" && canApprove && !mine && (
                     <>

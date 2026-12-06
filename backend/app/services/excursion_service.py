@@ -6,7 +6,8 @@ Every reading (IoT device or manual) goes through ``evaluate_reading``:
 * within bounds  -> NORMAL record; any OPEN/INVESTIGATING excursion at the location gets an
   ``ended_at`` (the investigation itself stays open until a human resolves it);
 * out of bounds  -> EXCURSION record; opens or extends the location's excursion;
-* critical delta (>= 5 °C outside the band) or breach lasting >= 15 min -> every batch held in
+* critical delta or a breach lasting the tolerance (the TEMPERATURE_THRESHOLD rule; built-in
+  5 °C / 15 min when no rule is on) -> every batch held in
   the location is quarantined (stock moved to ``quantity_quarantined``), one compliance incident
   is opened per excursion, and a ``temperature.excursion`` event is queued for notifications.
 """
@@ -28,6 +29,7 @@ from app.models.temperature import TemperatureDevice, TemperatureExcursion, Temp
 from app.models.warehouse import StorageLocation
 from app.services.batch_service import BatchService
 from app.services.ledger_service import LedgerService
+from app.services.rule_service import RuleService
 
 ZONE_THRESHOLDS: dict[str, tuple[Decimal, Decimal]] = {
     "AMBIENT_15_25C": (Decimal("15.00"), Decimal("25.00")),
@@ -36,6 +38,7 @@ ZONE_THRESHOLDS: dict[str, tuple[Decimal, Decimal]] = {
     "ULTRA_LOW_MINUS_80C": (Decimal("-85.00"), Decimal("-70.00")),
     "CRYO_LN2": (Decimal("-196.00"), Decimal("-150.00")),
 }
+# Built-in limits; an enabled TEMPERATURE_THRESHOLD rule replaces them per organization.
 CRITICAL_DELTA = Decimal("5.00")
 QUARANTINE_AFTER_SECONDS = 900
 WARNING_MARGIN = Decimal("0.50")
@@ -47,10 +50,19 @@ def to_celsius(value: Decimal, unit: str) -> Decimal:
     return value
 
 
-
 def _num(value: object) -> str:
     """2.00 -> "2", 14.10 -> "14.1": readable numbers in notes people will read."""
     return f"{Decimal(str(value)).normalize():f}"
+
+
+async def cold_chain_limits(db: AsyncSession, organization_id: uuid.UUID) -> tuple[Decimal, int]:
+    """(critical delta in °C, seconds out of range before quarantine) in force for the org."""
+    rule = await RuleService.effective(db, organization_id, "TEMPERATURE_THRESHOLD")
+    config = rule.config if rule else {}
+    delta = Decimal(str(config.get("critical_delta_c", CRITICAL_DELTA)))
+    seconds = int(config.get("tolerance_minutes", QUARANTINE_AFTER_SECONDS // 60)) * 60
+    return delta, seconds
+
 
 class ExcursionService:
     @staticmethod
@@ -186,7 +198,8 @@ class ExcursionService:
             return record
 
         delta = max(lo - temperature, temperature - hi)
-        severity = "CRITICAL" if delta >= CRITICAL_DELTA else "HIGH"
+        critical_delta, quarantine_after = await cold_chain_limits(db, organization_id)
+        severity = "CRITICAL" if delta >= critical_delta else "HIGH"
         if excursion is None:
             excursion = TemperatureExcursion(
                 organization_id=organization_id,
@@ -229,7 +242,7 @@ class ExcursionService:
             if severity == "CRITICAL":
                 excursion.severity = "CRITICAL"
 
-        if delta >= CRITICAL_DELTA or excursion.duration_seconds >= QUARANTINE_AFTER_SECONDS:
+        if delta >= critical_delta or excursion.duration_seconds >= quarantine_after:
             await cls.quarantine_location(db, organization_id, location, excursion, temperature)
         return record
 

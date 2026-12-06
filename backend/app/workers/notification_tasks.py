@@ -20,6 +20,7 @@ from app.core.config import settings
 from app.core.metrics import NOTIFICATION_DELIVERIES
 from app.integrations.notifications import DeliveryError, email_provider, sms_provider
 from app.models.notification import NotificationDelivery
+from app.models.organization import Organization
 from app.models.outbox import OutboxEvent
 from app.services.auth_service import AuthService
 from app.services.notification_service import RULES, fan_out
@@ -158,6 +159,43 @@ async def _reset_email(raw_token: str) -> str:
         ),
     )
     return "sent"
+
+
+async def _invite_email(raw_token: str, inviter_name: str) -> str:
+    async with db_module.worker_sessionmaker()() as session:
+        user = await AuthService.reset_recipient(session, raw_token)
+        if user is None:
+            return "skipped"
+        org = await session.get(Organization, user.organization_id)
+    link = f"{settings.FRONTEND_URL}/reset-password?token={raw_token}&invite=1"
+    hours = settings.INVITE_TOKEN_HOURS
+    org_name = org.name if org else "your organization"
+    email_provider().send(
+        to=user.email,
+        subject=f"You're invited to {org_name} on PharmaTrace",
+        text=(
+            f"Hello {user.first_name},\n\n{inviter_name} has invited you to {org_name} on "
+            f"PharmaTrace.\nSet your password within {hours} hours to activate your account:\n"
+            f"{link}\n\nIf you were not expecting this, you can ignore this email."
+        ),
+        html=(
+            f"<p>Hello {user.first_name},</p><p>{inviter_name} has invited you to "
+            f"<b>{org_name}</b> on PharmaTrace.</p><p>Set your password within {hours} hours "
+            f"to activate your account:</p><p><a href='{link}'>Set your password</a></p>"
+            "<p>If you were not expecting this, ignore this email.</p>"
+        ),
+    )
+    return "sent"
+
+
+@celery_app.task(
+    name="app.workers.notification_tasks.send_invite_email",
+    autoretry_for=(DeliveryError,),
+    retry_backoff=True,
+    max_retries=4,
+)
+def send_invite_email(raw_token: str, inviter_name: str) -> str:
+    return asyncio.run(_invite_email(raw_token, inviter_name))
 
 
 @celery_app.task(

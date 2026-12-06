@@ -66,7 +66,25 @@ const LABELS: Record<string, string> = {
 };
 
 /** Words that stay in capitals inside an otherwise sentence-case label. */
-const ACRONYMS = new Set(["po", "sku", "qa", "qc", "api", "id", "csv", "pdf", "xlsx", "coa", "fefo", "gmp", "gdp", "capa", "sop", "ln2", "iot"]);
+const ACRONYMS = new Set([
+  "po",
+  "sku",
+  "qa",
+  "qc",
+  "api",
+  "id",
+  "csv",
+  "pdf",
+  "xlsx",
+  "coa",
+  "fefo",
+  "gmp",
+  "gdp",
+  "capa",
+  "sop",
+  "ln2",
+  "iot",
+]);
 
 /**
  * Readable sentence-case label for an API code: PARTIALLY_RECEIVED → "Partially received",
@@ -90,3 +108,6 @@ export function label(value: string | null | undefined): string {
 
 /** @deprecated name kept so existing screens keep working; same as {@link label}. */
 export const humanize = label;
+
+/** Public address of the PharmaTrace API, for copy-paste examples shown to integrators. */
+export const PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";

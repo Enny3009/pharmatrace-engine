@@ -4,6 +4,7 @@ import redis.asyncio as aioredis
 from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.api.deps import require
 from app.core.database import get_db
@@ -85,14 +86,20 @@ async def list_adjustments(
     total = (await db.execute(select(func.count()).select_from(base.subquery()))).scalar_one()
     rows = (
         await db.execute(
-            base.order_by(InventoryAdjustment.created_at.desc())
+            base.options(selectinload(InventoryAdjustment.inventory))
+            .order_by(InventoryAdjustment.created_at.desc())
             .offset((page - 1) * limit)
             .limit(limit)
         )
     ).scalars()
-    return PaginatedResponse.build(
-        [InventoryAdjustmentRead.model_validate(r) for r in rows], total, page, limit
-    )
+    items = []
+    for r in rows:
+        item = InventoryAdjustmentRead.model_validate(r)
+        item.product_id = r.inventory.product_id
+        item.batch_id = r.inventory.batch_id
+        item.storage_location_id = r.inventory.storage_location_id
+        items.append(item)
+    return PaginatedResponse.build(items, total, page, limit)
 
 
 @router.get("/{id}", response_model=InventoryAdjustmentRead, summary="Get adjustment")
