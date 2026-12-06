@@ -65,10 +65,17 @@ async def test_invite_sets_password_through_link(
     again = await client.post(f"/users/{body['id']}/resend-invite", headers=admin)
     assert again.status_code == 200, again.text
 
+    check = await client.post("/auth/reset-password/check", json={"token": token})
+    assert check.json() == {"usable": True}
     done = await client.post(
         "/auth/reset-password", json={"token": token, "new_password": NEW_PASSWORD}
     )
     assert done.status_code == 204, done.text
+    # The page checks the link when it opens: a used link shows "already used", not the form.
+    check = await client.post("/auth/reset-password/check", json={"token": token})
+    assert check.json() == {"usable": False}
+    unknown = await client.post("/auth/reset-password/check", json={"token": "x" * 40})
+    assert unknown.json() == {"usable": False}
     await login(client, "invited.person@testpharma.com", NEW_PASSWORD)
 
     # Once they have signed in, invitations stop; "Forgot password" is the way back in.

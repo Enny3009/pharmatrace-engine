@@ -141,7 +141,12 @@ function ExcursionDialog({ excursion, onClose }: { excursion: Excursion | null; 
                 <Field required label="Resolution / root cause" htmlFor="ex-res">
                   <Textarea id="ex-res" value={resolution} onChange={(ev) => setResolution(ev.target.value)} />
                 </Field>
-                <Field required label="Product impact" htmlFor="ex-impact" hint="NO_IMPACT lifts the automatic hold.">
+                <Field
+                  required
+                  label="Product impact"
+                  htmlFor="ex-impact"
+                  hint="Recorded with the excursion. Held batches stay quarantined until QA lifts the hold on each batch with a signature."
+                >
                   <Select id="ex-impact" value={impact} onChange={(ev) => setImpact(ev.target.value as typeof impact)}>
                     <option value="NO_IMPACT">No impact (stability data OK)</option>
                     <option value="QUARANTINE_MAINTAINED">Keep in quarantine</option>

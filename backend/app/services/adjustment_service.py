@@ -37,6 +37,11 @@ async def adjustment_limit(db: AsyncSession, organization_id: uuid.UUID) -> Deci
     return ADJUSTMENT_APPROVAL_THRESHOLD if raw is None else Decimal(str(raw))
 
 
+def _qty(value: Decimal) -> str:
+    """7166.0000 -> "7,166"; -4.5000 -> "-4.5"."""
+    return f"{value.normalize():,f}"
+
+
 class AdjustmentService:
     @staticmethod
     async def _get_for_update(
@@ -208,13 +213,23 @@ class AdjustmentService:
             # Apply the counted *delta* to the current balance, so stock issued between the
             # request and the approval is not silently overwritten.
             delta = adj.actual_quantity - adj.requested_quantity
-            inv.quantity_on_hand = inv.quantity_on_hand + delta
-            inv.quantity_available = inv.quantity_on_hand - inv.quantity_reserved
-            if inv.quantity_on_hand < 0 or inv.quantity_available < 0:
+            current = inv.quantity_on_hand
+            if current + delta < 0 or current + delta - inv.quantity_reserved < 0:
                 raise InsufficientInventory(
-                    "Adjustment would result in a negative balance.",
-                    details={"delta": str(delta), "reserved": str(inv.quantity_reserved)},
+                    f"This count is out of date. It was recorded when the system showed "
+                    f"{_qty(adj.requested_quantity)} units; stock has changed since and is now "
+                    f"{_qty(current)}, so applying its difference of {_qty(delta)} would leave less "
+                    "than zero. Reject it and record a new count.",
+                    code="STALE_COUNT",
+                    details={
+                        "counted_against": str(adj.requested_quantity),
+                        "on_hand_now": str(current),
+                        "difference": str(delta),
+                        "reserved": str(inv.quantity_reserved),
+                    },
                 )
+            inv.quantity_on_hand = current + delta
+            inv.quantity_available = inv.quantity_on_hand - inv.quantity_reserved
 
             move = StockMovement(
                 organization_id=adj.organization_id,

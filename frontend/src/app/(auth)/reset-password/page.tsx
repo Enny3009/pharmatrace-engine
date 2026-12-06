@@ -1,5 +1,7 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -16,6 +18,14 @@ function ResetForm({ invite }: { invite: boolean }) {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A used or expired link must not even show the form.
+  const check = useQuery({
+    queryKey: ["reset-token", token],
+    queryFn: () => unwrap(api.POST("/api/v1/auth/reset-password/check", { body: { token } })),
+    enabled: token.length >= 20,
+    retry: false,
+    staleTime: Infinity,
+  });
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,6 +50,26 @@ function ResetForm({ invite }: { invite: boolean }) {
           ? "This invitation link is incomplete. Ask your administrator to resend it."
           : "This reset link is missing its token. Request a new one."}
       </p>
+    );
+
+  if (check.isLoading) return <p className="text-sm text-muted-foreground">Checking your link…</p>;
+  if (token.length < 20 || check.data?.usable === false)
+    return (
+      <div className="grid gap-3 text-sm">
+        <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive">
+          {invite
+            ? "This invitation link has already been used or has expired."
+            : "This reset link has already been used or has expired. Each link works once."}
+        </p>
+        <p className="text-muted-foreground">
+          {invite
+            ? "If you have already set your password, sign in. Otherwise ask your administrator to resend the invitation."
+            : "Request a new link if you still need to reset your password."}
+        </p>
+        <Link className="font-medium text-primary underline-offset-4 hover:underline" href={invite ? "/login" : "/forgot-password"}>
+          {invite ? "Go to sign in" : "Request a new link"}
+        </Link>
+      </div>
     );
 
   return (

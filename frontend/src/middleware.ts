@@ -8,6 +8,13 @@ const PUBLIC_PATHS = ["/login", "/register", "/forgot-password", "/reset-passwor
 
 export function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  // Sent here because the session ended: forget the cookies so the guard does not bounce back.
+  if (pathname === "/login" && request.nextUrl.searchParams.get("expired") === "1") {
+    const response = NextResponse.next();
+    response.cookies.set("pt_access", "", { path: "/", maxAge: 0 });
+    response.cookies.set("pt_refresh", "", { path: "/", maxAge: 0 });
+    return response;
+  }
   const hasSession = Boolean(request.cookies.get("pt_refresh")?.value);
   const isPublic = PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 

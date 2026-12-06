@@ -20,6 +20,8 @@ from app.schemas.auth import (
     ForgotPasswordRequest,
     ForgotPasswordResponse,
     LoginRequest,
+    PasswordTokenCheck,
+    PasswordTokenStatus,
     ProfileUpdate,
     RefreshRequest,
     ResetPasswordRequest,
@@ -271,6 +273,17 @@ async def forgot_password(
         message="If an account exists for this email, a reset link has been sent.",
         debug_reset_token=raw if expose else None,
     )
+
+
+@router.post(
+    "/reset-password/check",
+    response_model=PasswordTokenStatus,
+    summary="Is a reset or invitation link still usable? (checked when the page opens)",
+)
+async def check_reset_token(
+    payload: PasswordTokenCheck, db: AsyncSession = Depends(get_db)
+) -> PasswordTokenStatus:
+    return PasswordTokenStatus(usable=await AuthService.password_token_usable(db, payload.token))
 
 
 @router.post(

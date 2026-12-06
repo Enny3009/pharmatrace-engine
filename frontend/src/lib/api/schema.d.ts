@@ -192,6 +192,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/reset-password/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Is a reset or invitation link still usable? (checked when the page opens) */
+        post: operations["check_reset_token_api_v1_auth_reset_password_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/reset-password": {
         parameters: {
             query?: never;
@@ -4764,6 +4781,16 @@ export interface components {
             /** Total Pages */
             total_pages: number;
         };
+        /** PasswordTokenCheck */
+        PasswordTokenCheck: {
+            /** Token */
+            token: string;
+        };
+        /** PasswordTokenStatus */
+        PasswordTokenStatus: {
+            /** Usable */
+            usable: boolean;
+        };
         /** PermissionRead */
         PermissionRead: {
             /** Name */
@@ -6401,6 +6428,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ForgotPasswordResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_reset_token_api_v1_auth_reset_password_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordTokenCheck"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordTokenStatus"];
                 };
             };
             /** @description Validation Error */

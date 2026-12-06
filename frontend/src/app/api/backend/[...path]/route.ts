@@ -52,11 +52,13 @@ async function proxy(request: NextRequest, { params }: { params: Promise<{ path:
   let access = request.cookies.get(ACCESS_COOKIE)?.value;
   const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
   let renewed: TokenPair | null = null;
+  let sessionEnded = false;
 
   // Access cookie already expired (it is set to die just before the JWT): refresh up front.
   if (!access && refresh) {
     renewed = await refreshSession(refresh, base);
     access = renewed?.access_token;
+    sessionEnded = !renewed;
   }
 
   const send = (token: string | undefined) =>
@@ -80,6 +82,7 @@ async function proxy(request: NextRequest, { params }: { params: Promise<{ path:
     if (code === "UNAUTHORIZED") {
       renewed = await refreshSession(refresh, base);
       if (renewed) upstream = await send(renewed.access_token);
+      else sessionEnded = true;
     }
   }
 
@@ -91,7 +94,10 @@ async function proxy(request: NextRequest, { params }: { params: Promise<{ path:
   const response = new NextResponse(upstream.body, { status: upstream.status, headers });
 
   if (renewed) setSessionCookies(response, renewed);
-  else if (refresh && !access) clearSessionCookies(response); // refresh failed: session is over
+  // The session was ended server-side (deactivated, role changed, signed out everywhere, password
+  // changed): drop the cookies, or the route guard would keep treating the browser as signed in
+  // and bounce it between /login and /dashboard.
+  else if (sessionEnded) clearSessionCookies(response);
   return response;
 }
 

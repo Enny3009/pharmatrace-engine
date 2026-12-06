@@ -275,48 +275,40 @@ in the same order the real process uses them.
 
 ## Part 3. Progress tracker
 
-Statuses come from your earlier test run. **Retest** marks steps that changed after that run (a
-fixed bug, new wording or a rewritten step); only the listed steps need doing again.
+Statuses come from your test runs. **Retest** marks steps that changed after you tested them (a
+fixed bug or a rewritten step); **Not started** steps have not been done yet.
 
 | Section | Status | Notes |
 |---|---|---|
-| Part 2 walkthrough | Passed | |
-| A.1–A.4 | Passed | |
-| A.5 Reset password | Retest | A.5.5–A.5.6: a link only stops working once a new password has been set with it |
-| B, C | Passed | B.8 is new: required fields are marked with a red asterisk |
-| D Dashboard | Passed | |
-| E.1, E.2, E.4 | Passed | |
-| E.3 Edit and deactivate | Retest | E.3.3: set the filters to *Active products* and *All categories* before searching |
-| E.5, F.9–F.11, G.5 Delete | New | permanent delete of unused records |
-| F.1–F.8 Warehouses | Passed | |
-| G.1, G.2, G.4 | Passed | |
-| G.3 Qualification | Retest | approval now needs a review first; G.3.5 is new |
-| H | Passed | |
-| I.1–I.3, I.4.1–I.4.2 | Passed | |
-| J.1, J.2, J.4.1–J.4.3 | Passed | |
-| J.3 Release | Retest | release as `admin@`, not `owner@`: owner received that delivery, so owner may not release it |
-| J.4.4–J.4.6 | Not started | needs J.3 first |
-| K.1 Browse | Retest | K.1.1–K.1.2: the tiles were redefined to match their filters |
-| K.2, K.3.1–K.3.2, K.3.5, K.4 | Passed | |
-| K.3.3, K.3.4 | Retest | Issue stock now hidden for unusable batches; history has a **By** column |
-| L.1 Counts | Retest | L.1.3–L.1.4: rows now name the product, batch, location and person |
-| L.2.1–L.2.2, L.2.4–L.2.6 | Passed | |
-| L.2.3 | Retest | requester now sees "Waiting for another person to approve" |
-| M.1–M.4, M.7 | Passed | the first tab is now called **Waiting on me** |
-| M.5–M.10 | Retest / Not started | M.5–M.6 rewritten |
+| Part 2 walkthrough, A.1–A.4 | Passed | |
+| A.5.1–A.5.4 | Passed | |
+| A.5.5–A.5.7 | Retest | a used link now says "already been used" as soon as it opens |
+| B, C, D, E, F, H, I, K, P, Q, R, S, U | Passed | |
+| E.5, F.9–F.11, G.5 Delete | Not started | permanent delete of unused records |
+| G.1, G.2, G.3.5, G.4 | Passed | |
+| G.3.1–G.3.4 | Not started | approval now needs a review first |
+| J | Passed | |
+| L.1.1 | Retest | rewritten: type the counted number (On hand minus 5), not 5 |
+| L.1.2–L.1.5, L.2 | Passed | |
+| M.1–M.6, M.10 | Passed | |
+| M.7 | Retest | approve `PO-24011`; an out-of-date count is now refused with a plain explanation |
+| M.8 | Retest | rewritten with exact steps |
+| M.9 | Not started | |
 | N.1.0–N.1.3, N.2, N.3 | Passed | |
-| N.1.4–N.1.6 | Retest | N.1.4 now starts by bringing the location back in range |
-| O Compliance | Retest | O.1.3: pick the record from a list; O.1.4: everyone is in the Assign list; O.2 rewritten: rules now drive the real checks |
-| P | Passed | P.5 explained |
-| Q.1–Q.2 | Passed | Q.3 rewritten |
-| R.1–R.3 | Passed | **Your exports** now sits below the report |
-| R.4–R.6 | Not started | |
-| S | Passed | |
-| T.1 Users | Retest | people are invited by email now; no temporary passwords |
-| T.2 | Not started | |
-| U.1–U.3 | Passed | |
-| U.4–U.5 | Retest | the key dialog now shows the curl command |
-| V – Z | Not started | |
+| N.1.4–N.1.6 | Retest | rewritten with exact steps; N.1.6 now ends with QA lifting the hold |
+| O.1, O.2.1–O.2.4, O.2.7 | Passed | |
+| O.2.5–O.2.6 | Retest | rewritten with exact steps (the transfer-block rule is currently **Off**: O.2.6 step 5 turns it back on) |
+| T.1.1, T.1.2, T.1.7, T.2.1–T.2.2 | Passed | |
+| T.1.3–T.1.6 | Retest | the endless refresh after a role change or deactivation is fixed; a used invite link is refused when it opens |
+| T.2.3–T.2.4 | Not started | |
+| V | Not started | |
+| W | Not started | test data is at the top of section W |
+| X.1 | Passed | |
+| X.2–X.7 | Not started | run `./scripts/security_checks.sh` (see section X) |
+| Y.1–Y.6, Y.8, Y.10 | Passed | |
+| Y.7, Y.9 | Not started | |
+| Z.1–Z.3 | Passed | |
+| Z.4 | Not started | |
 
 ---
 
@@ -361,7 +353,7 @@ Keep this organization: section **W** uses it.
 - [ ] A.5.3 Mailpit → "Reset your PharmaTrace password" → the link opens the "Choose a new password" page.
 - [ ] A.5.4 Mismatched passwords → "Passwords do not match." Under 12 characters → "Use at least 12 characters."
 - [ ] A.5.5 A valid new password → you are sent to sign in with "Password updated. Sign in with your new password." Sign in with it.
-- [ ] A.5.6 Open the same email link again → it no longer works: each link can be used once.
+- [ ] A.5.6 Open the same email link again → the page says "This reset link has already been used or has expired. Each link works once." with **Request a new link**; no password form is shown.
 - [ ] A.5.7 If another browser was signed in as this user before the reset, its next click sends it to the sign-in page (every session ends when the password changes).
 
 Changing your password from Settings is in section **V**.
@@ -672,8 +664,8 @@ count differs. Both need a second person's approval (large count differences onl
 **Before you start:** see each sub-section. Open **Transfers & counts**.
 
 ### L.1 Stock counts (`warehouse@` records, `inventory@` decides)
-- [ ] L.1.1 **Inventory** → row menu on `PCM24B11` → **Record count** with a count **5 below** the system → applied at once (small differences need no approval).
-- [ ] L.1.2 **Record count** with a difference of **more than 10 units** → sent for second-person approval. (The 10 comes from the *Large adjustment approval* rule; O.2.5 changes it.)
+- [ ] L.1.1 **Inventory** → row menu on an approved batch with plenty of stock (for example `INS24C19` at WH-DUB / C-REF-01, On hand 100) → **Record count**. In **Counted quantity** type the on-hand number **minus 5** (for 100, type **95**, not 5) → applied at once: *Completed*, and On hand becomes 95. The count is the number you physically counted, so the difference is On hand minus what you type; up to 10 units of difference needs no approval.
+- [ ] L.1.2 Same row → **Record count** with **80** (15 fewer than 95) → "Variance above threshold: sent for second-person approval", status *Pending*. (The 10 comes from the *Large adjustment approval* rule; O.2.5 changes it.)
 - [ ] L.1.3 **Transfers & counts → Count adjustments**: each row names the product, SKU, batch (a link) and location, and the person who requested it. Your request is *Pending* and shows "Waiting for another person to approve" (no buttons for you).
 - [ ] L.1.4 As `inventory@` (or `manager@`): the same tab shows **Approve** and **×** (reject) on other people's pending counts. **Approve** one with a comment → *Completed*; the stock on hand changes to the counted amount. **×** another with a reason → *Rejected*, stock unchanged.
 - [ ] L.1.5 Demo adjustments show *Completed*, *Pending* and *Rejected*.
@@ -700,8 +692,8 @@ transfers and count corrections. Deciding here is the same as deciding on the re
 - [ ] M.4 **Review** `PO-24011` → the **Discussion** shows the demo thread (manager asks about split delivery, procurement answers).
 - [ ] M.5 In the review panel of `PO-24011`, type in the **Discussion** box at the bottom and **Post** → your comment appears with your name and time. (Comments are for questions; they do not decide anything.)
 - [ ] M.6 In the same panel, leave **Decision comments** empty and press **Approve** → not allowed: a decision always needs a comment for the audit trail.
-- [ ] M.7 Approve with a comment → done; the purchase order page now shows *Approved*.
-- [ ] M.8 As `procurement@`, open one of your own pending requests → you cannot approve or reject it.
+- [ ] M.7 Approve `PO-24011` with a comment → done; the purchase order page now shows *Approved*. (Approving a **count correction** that is out of date is refused instead: "This count is out of date… Reject it and record a new count." That happens when other counts or issues changed the stock after it was counted, so its difference no longer fits. Reject such counts with a reason.)
+- [ ] M.8 **The requester can never decide their own request.** Sign in as `procurement@` → **Approvals** → **All requests** → open a *Pending* purchase order that `procurement@` submitted (the **Requested by** column says Daniel Mensah, or submit a new PO in H first) → the panel shows the request but no **Approve** / **Reject** buttons, and it never appears under **Waiting on me**. Another person (`manager@`) sees the buttons on the same request.
 - [ ] M.9 Decide one count correction here and another on its own page → same result.
 - [ ] M.10 When nothing is left: "Nothing waiting on you".
 
@@ -719,9 +711,18 @@ there until someone investigates.
 - [ ] N.1.1 Four demo excursions: *Open* critical (WH-DUB / C-REF-02, still ongoing), *Investigating* (WH-BOS / F-FRZ-02), *Resolved* (WH-RTP / C-REF-04), *Closed* (WH-RTP / C-REF-03). Filter by status and severity.
 - [ ] N.1.2 Open the critical one → a chart of the readings, the allowed range, the peak and how long it lasted.
 - [ ] N.1.3 **Start investigation** with notes (at least 5 characters) → *Investigating*.
-- [ ] N.1.4 An excursion can only be resolved once the location is back in range. As `warehouse@`: **Readings → Manual reading** at WH-DUB / C-REF-02, 5 °C. Then, back as `compliance@`: **Resolve** with a root cause and product impact *Keep in quarantine* → *Resolved*; `ADA24D05` stays quarantined. (Resolving while still out of range → "The location is still out of range…", which is correct.)
-- [ ] N.1.5 As `compliance@` (who resolved it) **Close** → refused: someone else must close it. As `qa@` → *Closed*.
-- [ ] N.1.6 Resolving another excursion with impact *No impact (stability data OK)* lifts the automatic hold on its batches.
+- [ ] N.1.4 An excursion can only be resolved once the location is back in range.
+  1. As `warehouse@`: **Cold chain → Readings → Manual reading** at WH-DUB / C-REF-02, 5 °C → the reading shows *Normal*.
+  2. Sign in as `compliance@` → **Cold chain** → the **Excursions** tab (not Readings) → click the WH-DUB / C-REF-02 excursion (*Open* or *Investigating*) to open its panel.
+  3. In the panel, fill **Resolution / root cause** (for example "Door left open during delivery; product stability under review"), set **Product impact** to *Keep in quarantine*, press **Resolve** → status *Resolved*.
+  4. **Inventory** → `ADA24D05` is still *Quarantined* (Keep in quarantine leaves it held).
+  (Resolving while the location is still out of range → "The location is still out of range…", which is correct.)
+- [ ] N.1.5 **A second person must close it.** Still as `compliance@`, open the same (now *Resolved*) excursion → **Close excursion** → refused, because you resolved it. Sign in as `qa@` → **Cold chain → Excursions** → filter *Resolved* → open it → **Close excursion** → *Closed*.
+- [ ] N.1.6 **No impact, then QA lifts the hold.** WH-BOS / C-REF-01 has an open excursion (22.2 °C) that quarantined `INS24C07`.
+  1. As `warehouse@`: **Manual reading** at WH-BOS / C-REF-01 of **5 °C** (back in range).
+  2. As `compliance@`: **Cold chain → Excursions** → open the WH-BOS / C-REF-01 excursion → root cause "Sensor placed next to the door; product within stability data", **Product impact** *No impact (stability data OK)* → **Resolve** → *Resolved*. `INS24C07` is **still quarantined**: resolving records the decision, it does not release stock.
+  3. As `qa@`: **Batches** → `INS24C07` → **Lift hold** → reason "Excursion resolved, no impact", your password → the batch goes to *Pending*.
+  4. As `admin@`: the same batch → **Release** with your signature → *Approved* / *Released*; it can be issued again. (Releasing stock after an excursion is two signed QA decisions, kept separate from the investigation.)
 
 ### N.2 Readings (`warehouse@`)
 - [ ] N.2.1 24 hours of readings per location; filter by location.
@@ -765,8 +766,17 @@ send alerts (expiry and low stock); the others show "—".
 - [ ] O.2.2 **New rule**: the dialog says what the chosen type does and what happens **When off**, and the **Settings** box shows plain fields (*Cold-chain*: minutes before quarantine and the critical °C margin; *Expiry*: warning days "90, 60, 30, 7"; *Block transfers*: tick boxes for statuses). Type 0 minutes and **Save rule** → the field is flagged ("must be greater than or equal to 1") and nothing is saved.
 - [ ] O.2.3 Save a new rule of a type that already has one on (for example a second *Low stock* rule) → refused: "'Low stock alert' already controls this check. Turn it off first, or edit it instead."
 - [ ] O.2.4 **Turn off** on *Approved suppliers only* is not offered. (The server refuses it too: "Supplier verification is required by GMP and cannot be turned off.")
-- [ ] O.2.5 **The limits are real.** **Edit** *Large adjustment approval* → units without approval **2** → save. As `warehouse@`, **Record count** on any row 5 below the system → now *Pending* (needs approval), where L.1.1 applied at once. Set it back to **10**.
-- [ ] O.2.6 **Turning off is real.** **Turn off** *Block transfers of quarantined stock* → its row shows "When off: Held batches can be moved … but can still never be issued." As `warehouse@`, request a transfer of `ADA24D05` (refused in L.2.2) → now accepted. The batch stays quarantined: **Issue stock** is still not offered for it. Cancel the request and **Turn on** the rule again.
+- [ ] O.2.5 **The limits are real.**
+  1. As `owner@`: **Compliance → Rules** → **Edit** *Large adjustment approval* → **Units a count may change without approval** = **2** → **Save rule**.
+  2. As `warehouse@`: **Inventory** → `INS24C19` at WH-DUB / C-REF-01 → **Record count** → type the On hand **minus 5** (for example 95 → type **90**) → now *Pending* ("sent for second-person approval"), although 5 units applied at once in L.1.1.
+  3. Type On hand **minus 1** on another row → applied at once (1 is within 2).
+  4. As `owner@`: set the rule back to **10**.
+- [ ] O.2.6 **Turning off is real.**
+  1. As `owner@`: **Compliance → Rules** → if *Block transfers of quarantined stock* shows **On**, press **Turn off** → its row shows "When off: Held batches can be moved … but can still never be issued."
+  2. As `warehouse@`: **Inventory** → find the row `ADA24D05` (red *Quarantined*, WH-DUB / C-REF-02). Use the **⋯** at the end of **that same row** (each row's ⋯ menu opens just below it, over the next row) → **Transfer…** → destination WH-DUB / C-REF-01, quantity 10 → **Request transfer** → accepted (with the rule on, L.2.2 refused it).
+  3. Open that row's **⋯** again → the menu offers **Transfer…**, **Record count** and **Movement history**, but **no Issue stock**: moved or not, quarantined stock can never be issued.
+  4. **Transfers & counts → Transfers** → the new *Pending* request for `ADA24D05` → **×** cancel it with a reason.
+  5. As `owner@`: **Turn on** the rule again → the row shows **On**. Repeat step 2 → refused again.
 - [ ] O.2.7 As `qa@`: rules are listed but cannot be changed. (Rules are never deleted: turning one off keeps its history in the audit trail.)
 
 ---
@@ -837,9 +847,9 @@ any that failed.
 ### T.1 Users
 - [ ] T.1.1 12 demo users. Search by name or email (the **×** clears it); filter by role and status (*Active* / *Deactivated*; Victor Hale is deactivated). **Clear filters** resets.
 - [ ] T.1.2 **Invite user** → first and last name, your own test email (any address works: mail goes to Mailpit), a role → **Send invitation** → "Invitation sent to …". There is no password field: the person chooses their own. The list shows them as **Invited**.
-- [ ] T.1.3 Mailpit (http://localhost:8026) → the email "You're invited to Meridian Biologics 2 on PharmaTrace" → **Set your password** → the page says "Welcome to PharmaTrace" → set a password → sign in with it in a private window → works; the menu matches the role (section C). The same link a second time → refused. The row menu offered **Resend invitation** while they were *Invited*; after their first sign-in it is gone and they show *Active*.
-- [ ] T.1.4 Change their role → after they sign in again, their menu changes.
-- [ ] T.1.5 **Deactivate** them with a reason → the dialog warns they will be signed out everywhere → their private window is sent to sign in on its next click, and signing in is refused.
+- [ ] T.1.3 Mailpit (http://localhost:8026) → the email "You're invited to Meridian Biologics 2 on PharmaTrace" → **Set your password** → the page says "Welcome to PharmaTrace" → set a password → sign in with it in a private window → works; the menu matches the role (section C). The same link a second time → the page says "This invitation link has already been used or has expired." with **Go to sign in**; no password form. The row menu offered **Resend invitation** while they were *Invited*; after their first sign-in it is gone and they show *Active*.
+- [ ] T.1.4 Change their role while they are signed in (private window) → on their next click or refresh they land on the sign-in page with "Your session ended. Please sign in again." (no endless refreshing) → they sign in again → their menu matches the new role.
+- [ ] T.1.5 **Deactivate** them with a reason → the dialog warns they will be signed out everywhere → their private window lands on the sign-in page ("Your session ended…") on its next click or refresh, with no endless refreshing; signing in is then refused. Closing the tab and opening a new one also shows the sign-in page.
 - [ ] T.1.6 **Reactivate** → they can sign in again.
 - [ ] T.1.7 As `manager@`: the list is visible, but no Add user, Deactivate or role change.
 
@@ -882,7 +892,40 @@ person signing in. A key is shown once and never stored in readable form.
 
 **What this is for:** proving a new customer can do everything with no demo data.
 **Before you start:** sign in as the owner of **Northwind Pharma Test** (A.4.4). Part 2 is the
-short version of this.
+short version of this. Use the test data below so every step has something ready to type. All
+emails go to Mailpit (http://localhost:8026); use one private window per person so you can stay
+signed in as several people at once.
+
+**W test data**
+
+| What | Value |
+|---|---|
+| Procurement officer | Grace Holt, `grace.holt@northwind.test`, role *Procurement officer* |
+| Warehouse staff | Leo Park, `leo.park@northwind.test`, role *Warehouse staff* |
+| QA officer | Nadia Rahman, `nadia.rahman@northwind.test`, role *QA officer* |
+| Manager | Owen Price, `owen.price@northwind.test`, role *Inventory manager* |
+| Compliance officer | Ruth Adeyemi, `ruth.adeyemi@northwind.test`, role *Compliance officer* |
+| Password for each (set from the invite) | `Northwind-Test-2026!` |
+| Warehouse | code `NW-LDN`, name *Northwind London DC*, London, United Kingdom |
+| Ambient location | code `A-AMB-01`, zone A, shelf 1, bin 1, *Ambient 15–25 °C*, capacity 5,000 |
+| Second ambient location | code `A-AMB-02`, zone A, shelf 1, bin 2, *Ambient 15–25 °C*, capacity 5,000 (for the transfer in W.7) |
+| Refrigerated location | code `C-REF-01`, zone C, shelf 1, bin 1, *Refrigerated 2–8 °C*, capacity 2,000 |
+| Category | *Analgesics* |
+| Product 1 (ambient) | SKU `NW-PCM-500`, *Paracetamol 500 mg Tablets*, tablet, Tablet, Ambient 15–25 °C, reorder level 200 |
+| Product 2 (2–8 °C) | SKU `NW-INS-100`, *Insulin Aspart 100 U/mL Vial*, vial, Vial, Refrigerated 2–8 °C, reorder level 50 |
+| Supplier | *Thames Pharma Supplies Ltd*, code `THAMES`, contact Sarah Cole, `orders@thames-pharma.test`, `+442071234567`, licence `UK-WDA-12345`, United Kingdom |
+| Purchase order | supplier Thames; line 1: NW-PCM-500 × 1,000 at 0.05; line 2: NW-INS-100 × 200 at 12.50; currency GBP; expected delivery a week from today |
+| Delivery (W.5) | received in full; Paracetamol → batch `NWP-001`, lot `L-PCM-001`, expiry two years ahead, to `A-AMB-01`; Insulin → batch `NWI-001`, lot `L-INS-001`, expiry one year ahead, to `C-REF-01` |
+| Stock work (W.7) | FEFO check for NW-PCM-500 × 100; **Issue** 100 of `NWP-001` (purpose Dispatch); count `NWP-001` at 895 (5 fewer → applied); count `NWI-001` at 180 (20 fewer → manager approves); transfer 50 of `NWP-001` from `A-AMB-01` to `A-AMB-02` (Leo requests, Owen approves, Leo starts and completes) |
+| Sensor (W.8) | identifier `NW-SENSOR-01`, location `C-REF-01`, limits 2 to 8 °C. Copy the device key shown once. |
+| Readings (W.8) | normal: 5 °C; out of range: 12 °C (then 5 °C to bring it back before resolving) |
+| Incident (W.9) | type *Inventory mismatch*, severity *Medium*, record *Batch* `NWP-001`, "Count differed from the system by 5 tablets after the first cycle count." Assign to Ruth; Ruth resolves; Nadia closes. |
+
+W.8 readings with curl (replace the key):
+```bash
+curl -s -X POST http://localhost:8000/api/v1/temperature/ingest -H 'Content-Type: application/json'   -d '{"device_identifier":"NW-SENSOR-01","api_key":"<device key>","temperature":5}'
+curl -s -X POST http://localhost:8000/api/v1/temperature/ingest -H 'Content-Type: application/json'   -d '{"device_identifier":"NW-SENSOR-01","api_key":"<device key>","temperature":12}'
+```
 
 - [ ] W.1 Users: invite a procurement officer, a warehouse operator, a QA officer, a manager and a compliance officer, and set each one's password from the Mailpit email (T.1.2–T.1.3).
 - [ ] W.2 Master data: a warehouse with an ambient and a refrigerated location (F); a category; two products, one ambient and one 2–8 °C (E).
@@ -903,6 +946,14 @@ short version of this.
 
 **What this is for:** checking that protection is real and not just hidden buttons.
 
+**Script for X.2–X.7:** with the backend and the web console running,
+```bash
+cd ~/pharmatrace/backend && ./scripts/security_checks.sh
+```
+It signs in as several demo users through the web console, prints PASS or FAIL for each check
+and a total at the end. It creates one throw-away user (`x6-<number>@meridian2.example.com`) to
+prove deactivation, and leaves it deactivated. X.1 (cookies in the browser) is still checked by hand.
+
 - [ ] X.1 **No token in the browser.** Developer tools → Application → Cookies: `pt_access` and `pt_refresh` are **HttpOnly**. Local storage and session storage hold no token; `document.cookie` in the console does not show them.
 - [ ] X.2 **The server enforces permissions.** As `auditor@`, open http://localhost:3001/api/backend/api/v1/users → 403. As `warehouse@`, open http://localhost:3001/admin/users → an access message or empty state, never real user data.
 - [ ] X.3 **The proxy is narrow.** http://localhost:3001/api/backend/metrics → 404; only `/api/v1/…` is forwarded.
@@ -919,7 +970,7 @@ short version of this.
 - [ ] Y.2 **Backend down:** `./start.sh stop` while signed in → the next action shows a readable message ("Something went wrong on our side", or "This information couldn't be loaded" with **Try again**), never a white screen or raw error codes. `./start.sh -d` → **Try again** works.
 - [ ] Y.3 **Error messages** throughout are plain sentences in a toast at the bottom right that closes by itself. They never show codes such as `LOCATION_CODE_TAKEN` or "Value error".
 - [ ] Y.4 Empty states: the Northwind organization (before W) shows a friendly "No …" message on every list.
-- [ ] Y.5 **Phone width** (developer tools device toolbar, 375 px): the sidebar is hidden behind **Open menu**; filter dropdowns sit two per row; tables scroll sideways; dialogs fit the screen.
+- [ ] Y.5 **Phone width**: press F12 → click the phone/tablet icon (**Toggle device toolbar**) → pick *iPhone SE* or type width 375. Then: the dark left-hand menu is gone and a **☰ button** (its label is "Open menu") appears at the top left; pressing it slides the menu in, choosing a page closes it. Filter dropdowns sit two per row; wide tables scroll sideways inside their card; dialogs fit the screen.
 - [ ] Y.6 **Pagination:** lists longer than one page show "Showing 1–25 of N" with numbered pages; a single page shows "N results" only.
 - [ ] Y.7 **Keyboard:** Tab on a fresh page → "Skip to content" appears first. In dialogs Tab stays inside and Esc closes (or asks before discarding your changes). Everything works without a mouse.
 - [ ] Y.8 Loading: lists show grey placeholder rows; buttons show a spinner while saving and cannot be clicked twice.

@@ -31,7 +31,8 @@ const ACTIONS: Record<SignedAction, { title: string; description: string; meanin
   },
   quarantine: {
     title: "Place on quarantine hold",
-    description: "Blocks all issuing and transfers of this batch and holds its stock until the hold is lifted.",
+    description:
+      "Blocks all issuing of this batch (and moving it, while the transfer-block rule is on) and holds its stock until the hold is lifted.",
     meanings: ["QUARANTINE_HOLD"],
     confirm: "Sign hold",
     destructive: true,

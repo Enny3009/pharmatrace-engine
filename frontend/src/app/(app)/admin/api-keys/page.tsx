@@ -188,9 +188,9 @@ export default function ApiKeysPage() {
                       <TD className="text-sm">{k.expires_at ? date(k.expires_at) : "Never"}</TD>
                       <TD className="text-right">
                         {k.revoked_at ? (
-                          <Badge tone="danger">revoked</Badge>
+                          <Badge tone="danger">Revoked</Badge>
                         ) : expired ? (
-                          <Badge tone="warning">expired</Badge>
+                          <Badge tone="warning">Expired</Badge>
                         ) : (
                           <Button size="sm" variant="ghost" className="text-destructive" onClick={() => revoke.mutate(k)}>
                             Revoke

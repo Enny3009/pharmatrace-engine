@@ -241,7 +241,7 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
                       <span className="font-medium">
                         {u.first_name} {u.last_name}
                       </span>
-                      {self && <Badge className="ml-2">you</Badge>}
+                      {self && <Badge className="ml-2">You</Badge>}
                       <span className="block text-xs text-muted-foreground">{u.email}</span>
                     </TD>
                     <TD>
@@ -250,7 +250,7 @@ function UsersTab({ f, set }: { f: typeof DEFAULTS; set: (p: Partial<typeof DEFA
                     <TD className="text-sm">{u.last_login_at ? ago(u.last_login_at) : "never"}</TD>
                     <TD>
                       {!u.is_active ? (
-                        <Badge>deactivated</Badge>
+                        <Badge>Deactivated</Badge>
                       ) : !u.last_login_at ? (
                         <Badge tone="warning">Invited</Badge>
                       ) : locked ? (
@@ -435,7 +435,7 @@ function RolesTab() {
           <CardHeader className="flex-row items-start justify-between gap-2">
             <div>
               <CardTitle className="flex items-center gap-2">
-                {humanize(selected.name)} {selected.is_system && <Badge>system</Badge>}
+                {humanize(selected.name)} {selected.is_system && <Badge>Built-in</Badge>}
               </CardTitle>
               <CardDescription>
                 {selected.description ?? "No description"} · {selected.user_count} user{selected.user_count === 1 ? "" : "s"} · {draft.size}{" "}

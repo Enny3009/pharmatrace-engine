@@ -367,6 +367,18 @@ class AuthService:
             return None
         return (await db.execute(select(User).where(User.id == row.user_id))).scalar_one_or_none()
 
+    @staticmethod
+    async def password_token_usable(db: AsyncSession, raw_token: str) -> bool:
+        """True while a reset/invite link can still set a password (unused, unexpired)."""
+        row = (
+            await db.execute(
+                select(PasswordResetToken).where(
+                    PasswordResetToken.token_hash == _sha256(raw_token)
+                )
+            )
+        ).scalar_one_or_none()
+        return row is not None and row.used_at is None and row.expires_at > _now()
+
     @classmethod
     async def reset_password(cls, db: AsyncSession, raw_token: str, new_password: str) -> None:
         row = (

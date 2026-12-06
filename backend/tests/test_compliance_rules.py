@@ -295,3 +295,34 @@ async def test_cold_chain_limits_come_from_the_rule(
         client, admin, "TEMPERATURE_THRESHOLD", {"tolerance_minutes": 15, "critical_delta_c": 1}
     )
     assert await reading_at(9.5) == "QUARANTINED"
+
+
+@pytest.mark.asyncio
+async def test_out_of_date_count_is_refused_with_a_clear_message(
+    client: AsyncClient, test_auth_context: dict
+) -> None:
+    ctx = test_auth_context
+    staff = await login(client, ctx["warehouse_email"], ctx["password"])
+    manager = await login(client, ctx["manager_email"], ctx["password"])
+    stock = await make_stock(ctx["organization_id"])
+
+    # Counted 20 of 100 (pending), then another count sets the shelf to 95 and one to 15.
+    stale = await client.post("/inventory/adjustments", json=_adjust(stock, "20"), headers=staff)
+    assert stale.json()["status"] == "PENDING"
+    await client.post("/inventory/adjustments", json=_adjust(stock, "95"), headers=staff)
+    fresh = await client.post("/inventory/adjustments", json=_adjust(stock, "15"), headers=staff)
+    await client.post(
+        f"/inventory/adjustments/{fresh.json()['id']}/approve",
+        json={"comments": "Recounted"},
+        headers=manager,
+    )
+
+    res = await client.post(
+        f"/inventory/adjustments/{stale.json()['id']}/approve",
+        json={"comments": "ok"},
+        headers=manager,
+    )
+    error = res.json()["error"]
+    assert error["code"] == "STALE_COUNT"
+    assert "out of date" in error["message"] and "100" in error["message"]
+    assert "Reject it and record a new count" in error["message"]

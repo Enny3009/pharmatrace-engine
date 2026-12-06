@@ -51,6 +51,14 @@ class ForgotPasswordResponse(BaseModel):
     )
 
 
+class PasswordTokenCheck(BaseModel):
+    token: str = Field(..., min_length=20, max_length=256)
+
+
+class PasswordTokenStatus(BaseModel):
+    usable: bool
+
+
 class ResetPasswordRequest(BaseModel):
     token: str = Field(..., min_length=20)
     new_password: str = Field(..., min_length=12, max_length=128)
