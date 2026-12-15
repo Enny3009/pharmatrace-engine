@@ -47,11 +47,23 @@ function referenceHref(type: string, id: string): string | null {
   }
 }
 
+/** The permission needed to decide each kind of request (mirrors the backend). */
+const DECIDE_PERMISSION: Record<string, [string, string]> = {
+  PURCHASE_ORDER: ["purchase_order.approve", "purchase orders"],
+  INVENTORY_ADJUSTMENT: ["inventory.adjust.approve", "stock adjustments"],
+  STOCK_TRANSFER: ["inventory.transfer.approve", "stock transfers"],
+  BATCH_RELEASE: ["batch.release", "batch releases"],
+  SUPPLIER_APPROVAL: ["supplier.approve", "suppliers"],
+};
+
 function ApprovalDialog({ approval, onClose }: { approval: Approval | null; onClose: () => void }) {
   const qc = useQueryClient();
   const { data: me } = useMe();
   const users = useUsers();
-  const canDecide = useCan("approval.decide");
+  const [typePermission, typeNoun] = DECIDE_PERMISSION[approval?.request_type ?? ""] ?? ["approval.decide", "this kind of request"];
+  const canDecideAny = useCan("approval.decide");
+  const canDecideType = useCan(typePermission);
+  const canDecide = canDecideAny && canDecideType;
   const [comment, setComment] = useState("");
   const [decisionNote, setDecisionNote] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -180,6 +192,11 @@ function ApprovalDialog({ approval, onClose }: { approval: Approval | null; onCl
               </form>
             </div>
 
+            {approval.status === "PENDING" && canDecideAny && !canDecideType && (
+              <p role="note" className="border-t pt-4 text-sm text-muted-foreground">
+                Your role can&apos;t approve or reject {typeNoun}. Someone whose role can will decide this request.
+              </p>
+            )}
             {approval.status === "PENDING" && canDecide && (
               <div className="grid gap-3 border-t pt-4">
                 {isRequester ? (

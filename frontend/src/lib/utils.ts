@@ -14,9 +14,28 @@ export function qty(value: string | number | null | undefined, digits = 2): stri
   return n.toLocaleString(undefined, { maximumFractionDigits: digits });
 }
 
+/** Currencies offered when raising a purchase order (ISO 4217). */
+export const CURRENCIES: [string, string][] = [
+  ["USD", "US dollar"],
+  ["EUR", "Euro"],
+  ["GBP", "British pound"],
+  ["CHF", "Swiss franc"],
+  ["CAD", "Canadian dollar"],
+  ["AUD", "Australian dollar"],
+  ["JPY", "Japanese yen"],
+  ["INR", "Indian rupee"],
+  ["NGN", "Nigerian naira"],
+  ["ZAR", "South African rand"],
+];
+
 export function money(value: string | number | null | undefined, currency = "USD"): string {
   if (value === null || value === undefined) return "-";
-  return Number(value).toLocaleString(undefined, { style: "currency", currency });
+  try {
+    return Number(value).toLocaleString(undefined, { style: "currency", currency });
+  } catch {
+    // Not a currency code the browser knows (for example a stored legacy value): never crash the page.
+    return `${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`.trim();
+  }
 }
 
 export function date(value: string | null | undefined): string {

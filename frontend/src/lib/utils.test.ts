@@ -1,6 +1,6 @@
 import { addDays, format } from "date-fns";
 
-import { cn, daysUntil, humanize, label, qty, shortId } from "./utils";
+import { cn, daysUntil, humanize, label, money, qty, shortId } from "./utils";
 
 describe("qty", () => {
   it("renders API decimal strings without trailing noise", () => {
@@ -48,5 +48,15 @@ describe("misc", () => {
 
   it("cn merges conflicting Tailwind classes", () => {
     expect(cn("px-2", "px-4", false && "hidden")).toBe("px-4");
+  });
+});
+
+describe("money", () => {
+  it("never throws on a code the browser does not know", () => {
+    expect(() => money(12.5, "G")).not.toThrow();
+    expect(money(12.5, "G")).toContain("12.50");
+  });
+  it("formats known currencies", () => {
+    expect(money(12.5, "GBP")).toContain("12.50");
   });
 });

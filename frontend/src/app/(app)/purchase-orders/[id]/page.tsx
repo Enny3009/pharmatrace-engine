@@ -325,6 +325,11 @@ export default function PurchaseOrderDetail({ params }: { params: Promise<{ id: 
         }
       />
 
+      {p && canApprove && s === "DRAFT" && !isCreator && (
+        <p role="note" className="mb-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
+          This purchase order is still a draft. It can be approved once the person who created it presses <strong>Submit</strong>.
+        </p>
+      )}
       {p && canApprove && s === "PENDING_APPROVAL" && isCreator && (
         <p role="note" className="mb-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm">
           You created this purchase order, so another person must approve or reject it (separation of duties).

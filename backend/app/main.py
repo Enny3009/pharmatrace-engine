@@ -1,3 +1,6 @@
+import asyncio
+import importlib
+
 # app/main.py
 import re
 import time
@@ -108,6 +111,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     log.info("app.startup", environment=settings.ENVIRONMENT)
     if settings.EXPOSE_DEBUG_TOKENS and settings.ENVIRONMENT != "development":
         raise RuntimeError("EXPOSE_DEBUG_TOKENS may only be enabled when ENVIRONMENT=development")
+    # Load the background-task modules now (several seconds: Celery and its broker client), so the
+    # first invitation, password reset or export doesn't make that person wait for it.
+    for module in ("app.workers.notification_tasks", "app.workers.report_tasks"):
+        try:
+            await asyncio.to_thread(importlib.import_module, module)
+        except Exception:  # noqa: BLE001 - the request path imports it again and reports properly
+            log.warning("app.task_module_preload_failed", module=module)
     yield
     log.info("app.shutdown")
 

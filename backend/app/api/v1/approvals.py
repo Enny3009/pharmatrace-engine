@@ -40,6 +40,14 @@ _DECIDE_PERMISSION: dict[str, str] = {
     "BATCH_RELEASE": "batch.release",
     "SUPPLIER_APPROVAL": "supplier.approve",
 }
+# What each kind of request is called in a sentence, for the refusal message.
+_REQUEST_NOUN: dict[str, str] = {
+    "PURCHASE_ORDER": "purchase orders",
+    "INVENTORY_ADJUSTMENT": "stock adjustments",
+    "STOCK_TRANSFER": "stock transfers",
+    "BATCH_RELEASE": "batch releases",
+    "SUPPLIER_APPROVAL": "suppliers",
+}
 assert set(_DECIDE_PERMISSION.values()) <= set(PERMISSIONS)
 
 
@@ -194,8 +202,10 @@ async def _decide(
     if needed and needed not in user.permissions:
         from app.core.exceptions import PermissionDenied
 
+        noun = _REQUEST_NOUN.get(req_type, "this kind of request")
         raise PermissionDenied(
-            f"Deciding {req_type} requests requires the '{needed}' permission.",
+            f"Your role can't approve or reject {noun}. Ask someone whose role can, "
+            "or ask an administrator to change your role.",
             code="INSUFFICIENT_PERMISSIONS",
             details={"missing": [needed]},
         )

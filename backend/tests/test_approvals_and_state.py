@@ -210,3 +210,37 @@ async def test_rejected_transfer_via_approval_queue(
     )
     assert rej.json()["status"] == "REJECTED"
     assert (await client.get(f"/transfers/{tid}", headers=staff)).json()["status"] == "CANCELLED"
+
+
+@pytest.mark.asyncio
+async def test_approver_without_the_type_permission_gets_a_plain_refusal(
+    client: AsyncClient, test_auth_context: dict
+) -> None:
+    """An inventory manager decides counts and transfers, not purchase orders."""
+    ctx = test_auth_context
+    stock = await make_stock(ctx["organization_id"])
+    supplier = await make_supplier(ctx["organization_id"])
+    admin = await login(client, ctx["admin_email"], ctx["password"])
+    manager = await login(client, ctx["manager_email"], ctx["password"])
+    po = await client.post(
+        "/purchase-orders",
+        json={
+            "supplier_id": str(supplier),
+            "po_number": "PO-PERM-1",
+            "items": [
+                {"product_id": str(stock.product_id), "ordered_quantity": "5", "unit_cost": "2.00"}
+            ],
+        },
+        headers=admin,
+    )
+    await client.post(f"/purchase-orders/{po.json()['id']}/submit", headers=admin)
+    approvals = (await client.get("/approvals?request_type=PURCHASE_ORDER", headers=admin)).json()
+    request = next(a for a in approvals["items"] if a["reference_id"] == po.json()["id"])
+
+    refused = await client.post(
+        f"/approvals/{request['id']}/approve", json={"comments": "Looks fine"}, headers=manager
+    )
+    assert refused.status_code == 403
+    message = refused.json()["error"]["message"]
+    assert message.startswith("Your role can't approve or reject purchase orders.")
+    assert "purchase_order.approve" not in message

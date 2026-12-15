@@ -117,3 +117,46 @@ async def test_critical_thermal_spike_quarantines_batches(
         incident = (await session.execute(stmt_inc)).scalar_one_or_none()
         assert incident is not None
         assert incident.severity == "CRITICAL"
+
+
+@pytest.mark.asyncio
+async def test_hold_cannot_be_lifted_while_location_is_out_of_range(
+    client,
+    test_auth_context: dict,  # noqa: ANN001
+) -> None:
+    """Lifting would be undone by the cold-chain monitor within a minute, so it is refused."""
+    from tests.conftest import login
+    from tests.factories import make_stock
+
+    ctx = test_auth_context
+    stock = await make_stock(ctx["organization_id"])
+    key, ident = f"key-{uuid.uuid4().hex}", f"DEV-{uuid.uuid4().hex[:8]}"
+    async with TestingSessionLocal() as s:
+        s.add(
+            TemperatureDevice(
+                organization_id=ctx["organization_id"],
+                storage_location_id=stock.location_id,
+                device_identifier=ident,
+                api_key_hash=ExcursionService.hash_api_key(key),
+                min_temperature=Decimal("2.00"),
+                max_temperature=Decimal("8.00"),
+            )
+        )
+        await s.commit()
+    reading = {"device_identifier": ident, "api_key": key}
+    await client.post("/temperature/ingest", json={**reading, "temperature": 16})
+    qa = await login(client, ctx["qa_email"], ctx["password"])
+    lift = {
+        "reauth_password": ctx["password"],
+        "signature_meaning": "QUARANTINE_RELEASE",
+        "reason": "Excursion reviewed",
+    }
+
+    refused = await client.post(f"/batches/{stock.batch_id}/lift-quarantine", json=lift, headers=qa)
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "LOCATION_OUT_OF_RANGE"
+    assert "still out of its temperature range" in refused.json()["error"]["message"]
+
+    await client.post("/temperature/ingest", json={**reading, "temperature": 5})
+    lifted = await client.post(f"/batches/{stock.batch_id}/lift-quarantine", json=lift, headers=qa)
+    assert lifted.json()["batch"]["quality_status"] == "PENDING", lifted.text

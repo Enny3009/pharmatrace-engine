@@ -13,10 +13,12 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import ResourceNotFound
+from app.core.exceptions import DomainError, ResourceNotFound
 from app.core.state_machine import transition
 from app.models.batch import Batch
 from app.models.inventory import Inventory, StockMovement
+from app.models.temperature import TemperatureExcursion
+from app.models.warehouse import StorageLocation, Warehouse
 from app.services.ledger_service import LedgerService
 
 ZERO = Decimal("0.0000")
@@ -147,6 +149,35 @@ class BatchService:
             raise InvalidStateTransition(
                 "Only a QUARANTINED batch can have its hold lifted.",
                 details={"current_status": batch.quality_status},
+            )
+        # Lifting while the stock still sits somewhere too warm/cold is pointless: the cold-chain
+        # monitor would quarantine it again within a minute. Say why instead.
+        still_out = (
+            await db.execute(
+                select(Warehouse.code, StorageLocation.code)
+                .select_from(Inventory)
+                .join(StorageLocation, StorageLocation.id == Inventory.storage_location_id)
+                .join(Warehouse, Warehouse.id == StorageLocation.warehouse_id)
+                .join(
+                    TemperatureExcursion,
+                    TemperatureExcursion.storage_location_id == StorageLocation.id,
+                )
+                .where(
+                    Inventory.batch_id == batch.id,
+                    Inventory.quantity_on_hand > 0,
+                    TemperatureExcursion.ended_at.is_(None),
+                    TemperatureExcursion.status.in_(("OPEN", "INVESTIGATING")),
+                )
+                .limit(1)
+            )
+        ).first()
+        if still_out is not None:
+            raise DomainError(
+                f"Batch '{batch.batch_number}' is stored at {still_out[0]} / {still_out[1]}, which is "
+                "still out of its temperature range. Record a reading back inside the range and "
+                "resolve the excursion first; lifting the hold now would be undone automatically.",
+                code="LOCATION_OUT_OF_RANGE",
+                status_code=409,
             )
         transition("BATCH", batch, "PENDING", field="quality_status")
         batch.status_reason = reason

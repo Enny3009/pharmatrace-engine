@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.common import MobileNumber
+
 
 class TenantRegisterRequest(BaseModel):
     # Organization Details
@@ -67,7 +69,7 @@ class ResetPasswordRequest(BaseModel):
 class ProfileUpdate(BaseModel):
     first_name: str | None = Field(None, min_length=1, max_length=100)
     last_name: str | None = Field(None, min_length=1, max_length=100)
-    phone: str | None = Field(None, max_length=32)
+    phone: MobileNumber = Field(None, max_length=32)
 
 
 class TokenResponse(BaseModel):

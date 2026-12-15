@@ -1,8 +1,29 @@
 # app/schemas/common.py
+import re
 import uuid
-from typing import Generic, TypeVar
+from typing import Annotated, Generic, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+
+_E164 = re.compile(r"^\+[1-9]\d{6,14}$")
+
+
+def _mobile(value: str | None) -> str | None:
+    """International (E.164) mobile number, needed to deliver SMS alerts. Spaces are ignored."""
+    if value is None:
+        return None
+    compact = re.sub(r"[\s\-()]", "", value)
+    if not compact:
+        return None
+    if not _E164.match(compact):
+        raise ValueError(
+            "Use international format: a + and the country code, then the number, "
+            "for example +14155550100."
+        )
+    return compact
+
+
+MobileNumber = Annotated[str | None, AfterValidator(_mobile)]
 
 T = TypeVar("T")
 

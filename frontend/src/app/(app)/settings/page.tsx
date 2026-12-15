@@ -22,7 +22,13 @@ import { dateTime, humanize } from "@/lib/utils";
 const profileSchema = z.object({
   first_name: z.string().min(1, "Required").max(100),
   last_name: z.string().min(1, "Required").max(100),
-  phone: z.string().max(32).optional(),
+  phone: z
+    .string()
+    .max(32)
+    .optional()
+    .refine((v) => !v || /^\+[1-9]\d{6,14}$/.test(v.replace(/[\s\-()]/g, "")), {
+      message: "Use international format: a + and the country code, then the number, for example +14155550100.",
+    }),
 });
 
 const passwordSchema = z
@@ -71,7 +77,12 @@ function Profile() {
               <Input id="pf-last" {...form.register("last_name")} />
             </Field>
           </div>
-          <Field label="Mobile (for SMS alerts)" htmlFor="pf-phone" hint="E.164 format, e.g. +14155550100">
+          <Field
+            label="Mobile (for SMS alerts)"
+            htmlFor="pf-phone"
+            hint="International format, for example +14155550100"
+            error={form.formState.errors.phone?.message}
+          >
             <Input id="pf-phone" type="tel" {...form.register("phone")} />
           </Field>
           <dl className="grid gap-1 rounded-md bg-muted p-3 text-sm sm:grid-cols-[8rem_1fr]">

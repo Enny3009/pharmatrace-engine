@@ -284,25 +284,18 @@ fixed bug or a rewritten step); **Not started** steps have not been done yet.
 | A.5.1–A.5.4 | Passed | |
 | A.5.5–A.5.7 | Retest | a used link now says "already been used" as soon as it opens |
 | B, C, D, E, F, H, I, K, P, Q, R, S, U | Passed | |
-| E.5, F.9–F.11, G.5 Delete | Not started | permanent delete of unused records |
-| G.1, G.2, G.3.5, G.4 | Passed | |
-| G.3.1–G.3.4 | Not started | approval now needs a review first |
+| E.5, F.9–F.11, G.1–G.5 | Passed | |
 | J | Passed | |
-| L.1.1 | Retest | rewritten: type the counted number (On hand minus 5), not 5 |
-| L.1.2–L.1.5, L.2 | Passed | |
-| M.1–M.6, M.10 | Passed | |
-| M.7 | Retest | approve `PO-24011`; an out-of-date count is now refused with a plain explanation |
-| M.8 | Retest | rewritten with exact steps |
-| M.9 | Not started | |
+| L | Passed | |
+| M | Passed | M.10 not needed: the last request was decided in M.9 |
 | N.1.0–N.1.3, N.2, N.3 | Passed | |
-| N.1.4–N.1.6 | Retest | rewritten with exact steps; N.1.6 now ends with QA lifting the hold |
-| O.1, O.2.1–O.2.4, O.2.7 | Passed | |
-| O.2.5–O.2.6 | Retest | rewritten with exact steps (the transfer-block rule is currently **Off**: O.2.6 step 5 turns it back on) |
-| T.1.1, T.1.2, T.1.7, T.2.1–T.2.2 | Passed | |
-| T.1.3–T.1.6 | Retest | the endless refresh after a role change or deactivation is fixed; a used invite link is refused when it opens |
-| T.2.3–T.2.4 | Not started | |
-| V | Not started | |
-| W | Not started | test data is at the top of section W |
+| N.1.4–N.1.5 | Passed | |
+| N.1.6 | Passed | |
+| O | Passed | |
+| T | Passed | |
+| V | Passed | |
+| W.1–W.4 | Passed | |
+| W.5–W.12 | Not started | |
 | X.1 | Passed | |
 | X.2–X.7 | Not started | run `./scripts/security_checks.sh` (see section X) |
 | Y.1–Y.6, Y.8, Y.10 | Passed | |
@@ -684,6 +677,7 @@ count differs. Both need a second person's approval (large count differences onl
 
 **What this is for:** one list of everything waiting for a second person: purchase orders,
 transfers and count corrections. Deciding here is the same as deciding on the record's own page.
+**Where it is:** **Approvals** in the left menu, under *Quality & compliance* (not on the Dashboard; the Dashboard only shows a short "pending approvals" list). It has two tabs: **Waiting on me** (requests you may decide) and **All requests** (everything, including your own and decided ones).
 **Before you start:** sign in as `manager@`. Open **Approvals**.
 
 - [ ] M.1 **Waiting on me** lists pending requests you are allowed to decide (never your own). **All requests** shows everything, including decided ones. If your role may not decide a kind of request (for example QA and count corrections), it never appears under **Waiting on me**.
@@ -693,9 +687,15 @@ transfers and count corrections. Deciding here is the same as deciding on the re
 - [ ] M.5 In the review panel of `PO-24011`, type in the **Discussion** box at the bottom and **Post** → your comment appears with your name and time. (Comments are for questions; they do not decide anything.)
 - [ ] M.6 In the same panel, leave **Decision comments** empty and press **Approve** → not allowed: a decision always needs a comment for the audit trail.
 - [ ] M.7 Approve `PO-24011` with a comment → done; the purchase order page now shows *Approved*. (Approving a **count correction** that is out of date is refused instead: "This count is out of date… Reject it and record a new count." That happens when other counts or issues changed the stock after it was counted, so its difference no longer fits. Reject such counts with a reason.)
-- [ ] M.8 **The requester can never decide their own request.** Sign in as `procurement@` → **Approvals** → **All requests** → open a *Pending* purchase order that `procurement@` submitted (the **Requested by** column says Daniel Mensah, or submit a new PO in H first) → the panel shows the request but no **Approve** / **Reject** buttons, and it never appears under **Waiting on me**. Another person (`manager@`) sees the buttons on the same request.
-- [ ] M.9 Decide one count correction here and another on its own page → same result.
-- [ ] M.10 When nothing is left: "Nothing waiting on you".
+- [ ] M.8 **Nobody can approve their own request.**
+  1. Sign in as `procurement@` → **Purchase orders** → open the *Draft* `PO-24010` → **Submit** → "Submitted for approval". It now waits for a second person.
+  2. Still as `procurement@` → **Approvals** (left menu, under *Quality & compliance*) → **All requests** tab → click **Review** on the `PO-24010` row → the panel shows the request and its discussion, but **no Approve or Reject buttons**, because you asked for it. It is also not under **Waiting on me**.
+  3. Sign in as `manager@` → **Approvals** → **Waiting on me** → `PO-24010` is listed → **Review** → type a decision comment → **Approve** → *Approved*.
+- [ ] M.9 **Deciding here or on the record's own page is the same.** Two count corrections by Sofia Reyes are waiting (from your L.1 tests).
+  1. As `manager@` → **Approvals** → **Waiting on me** → **Review** one count correction → decision comment → **Approve**. If it says "This count is out of date…", press **Reject** with the comment "Out of date, recount" instead: that is the correct handling.
+  2. **Transfers & counts → Count adjustments** → the other *Pending* row → **Approve** (or **×** to reject if it is out of date) on that page.
+  3. Both rows now show *Completed* or *Rejected*, and both are gone from **Approvals → Waiting on me**.
+- [ ] M.10 When nothing is left (decide the last pending count correction too): **Waiting on me** reads "Nothing waiting on you".
 
 ---
 
@@ -719,9 +719,9 @@ there until someone investigates.
   (Resolving while the location is still out of range → "The location is still out of range…", which is correct.)
 - [ ] N.1.5 **A second person must close it.** Still as `compliance@`, open the same (now *Resolved*) excursion → **Close excursion** → refused, because you resolved it. Sign in as `qa@` → **Cold chain → Excursions** → filter *Resolved* → open it → **Close excursion** → *Closed*.
 - [ ] N.1.6 **No impact, then QA lifts the hold.** WH-BOS / C-REF-01 has an open excursion (22.2 °C) that quarantined `INS24C07`.
-  1. As `warehouse@`: **Manual reading** at WH-BOS / C-REF-01 of **5 °C** (back in range).
+  1. As `warehouse@`: **Manual reading** → location **WH-BOS / C-REF-01** (Boston; WH-DUB also has a C-REF-01, so check the warehouse part) → **5 °C** → the reading shows *Normal*.
   2. As `compliance@`: **Cold chain → Excursions** → open the WH-BOS / C-REF-01 excursion → root cause "Sensor placed next to the door; product within stability data", **Product impact** *No impact (stability data OK)* → **Resolve** → *Resolved*. `INS24C07` is **still quarantined**: resolving records the decision, it does not release stock.
-  3. As `qa@`: **Batches** → `INS24C07` → **Lift hold** → reason "Excursion resolved, no impact", your password → the batch goes to *Pending*.
+  3. As `qa@`: **Batches** → `INS24C07` → **Lift hold** → reason "Excursion resolved, no impact", your password → the batch goes to *Pending*. (If the location were still out of range, Lift hold is refused: "…still out of its temperature range… resolve the excursion first".)
   4. As `admin@`: the same batch → **Release** with your signature → *Approved* / *Released*; it can be issued again. (Releasing stock after an excursion is two signed QA decisions, kept separate from the investigation.)
 
 ### N.2 Readings (`warehouse@`)
@@ -880,7 +880,7 @@ person signing in. A key is shown once and never stored in readable form.
 **What this is for:** your own profile, password and signed-in devices.
 **Before you start:** account menu → **Account settings**. Use a test user for V.4 so the demo password stays as in Part 0.3.
 
-- [ ] V.1 **Profile**: email, role, organization, **licence number** and last sign-in are listed. Change first name and mobile (`+14155550100`) → saved; the name in the top bar changes. `12345` as mobile → refused with the international-format hint.
+- [ ] V.1 **Profile**: email, role, organization, **licence number** and last sign-in are listed. Change first name and mobile (`+14155550100`) → saved; the name in the top bar changes. Then type `12345` in the mobile field and save → not saved: a mobile number must be in international format (a `+`, the country code, then the number, like `+14155550100`), and the field says so.
 - [ ] V.2 **Password**: each rule has its own message: "At least 12 characters", "Add a lowercase letter", "Add an uppercase letter", "Add a digit", "Add a symbol", "Passwords do not match".
 - [ ] V.3 Wrong current password → refused.
 - [ ] V.4 Valid change → you are asked to sign in again → sign in with the new password.
@@ -892,7 +892,7 @@ person signing in. A key is shown once and never stored in readable form.
 
 **What this is for:** proving a new customer can do everything with no demo data.
 **Before you start:** sign in as the owner of **Northwind Pharma Test** (A.4.4). Part 2 is the
-short version of this. Use the test data below so every step has something ready to type. All
+short version of this. Use the test data below so every step has something ready to type. (Emails use `example.com`, a domain reserved for testing; addresses ending in `.test` are refused as invalid.) All
 emails go to Mailpit (http://localhost:8026); use one private window per person so you can stay
 signed in as several people at once.
 
@@ -900,11 +900,11 @@ signed in as several people at once.
 
 | What | Value |
 |---|---|
-| Procurement officer | Grace Holt, `grace.holt@northwind.test`, role *Procurement officer* |
-| Warehouse staff | Leo Park, `leo.park@northwind.test`, role *Warehouse staff* |
-| QA officer | Nadia Rahman, `nadia.rahman@northwind.test`, role *QA officer* |
-| Manager | Owen Price, `owen.price@northwind.test`, role *Inventory manager* |
-| Compliance officer | Ruth Adeyemi, `ruth.adeyemi@northwind.test`, role *Compliance officer* |
+| Procurement officer | Grace Holt, `grace.holt@northwind.example.com`, role *Procurement officer* |
+| Warehouse staff | Leo Park, `leo.park@northwind.example.com`, role *Warehouse staff* |
+| QA officer | Nadia Rahman, `nadia.rahman@northwind.example.com`, role *QA officer* |
+| Manager | Owen Price, `owen.price@northwind.example.com`, role *Manager* (approves purchase orders, counts and transfers; *Inventory manager* cannot approve purchase orders) |
+| Compliance officer | Ruth Adeyemi, `ruth.adeyemi@northwind.example.com`, role *Compliance officer* |
 | Password for each (set from the invite) | `Northwind-Test-2026!` |
 | Warehouse | code `NW-LDN`, name *Northwind London DC*, London, United Kingdom |
 | Ambient location | code `A-AMB-01`, zone A, shelf 1, bin 1, *Ambient 15–25 °C*, capacity 5,000 |
@@ -913,7 +913,7 @@ signed in as several people at once.
 | Category | *Analgesics* |
 | Product 1 (ambient) | SKU `NW-PCM-500`, *Paracetamol 500 mg Tablets*, tablet, Tablet, Ambient 15–25 °C, reorder level 200 |
 | Product 2 (2–8 °C) | SKU `NW-INS-100`, *Insulin Aspart 100 U/mL Vial*, vial, Vial, Refrigerated 2–8 °C, reorder level 50 |
-| Supplier | *Thames Pharma Supplies Ltd*, code `THAMES`, contact Sarah Cole, `orders@thames-pharma.test`, `+442071234567`, licence `UK-WDA-12345`, United Kingdom |
+| Supplier | *Thames Pharma Supplies Ltd*, code `THAMES`, contact Sarah Cole, `orders@thames-pharma.example.com`, `+442071234567`, licence `UK-WDA-12345`, United Kingdom |
 | Purchase order | supplier Thames; line 1: NW-PCM-500 × 1,000 at 0.05; line 2: NW-INS-100 × 200 at 12.50; currency GBP; expected delivery a week from today |
 | Delivery (W.5) | received in full; Paracetamol → batch `NWP-001`, lot `L-PCM-001`, expiry two years ahead, to `A-AMB-01`; Insulin → batch `NWI-001`, lot `L-INS-001`, expiry one year ahead, to `C-REF-01` |
 | Stock work (W.7) | FEFO check for NW-PCM-500 × 100; **Issue** 100 of `NWP-001` (purpose Dispatch); count `NWP-001` at 895 (5 fewer → applied); count `NWI-001` at 180 (20 fewer → manager approves); transfer 50 of `NWP-001` from `A-AMB-01` to `A-AMB-02` (Leo requests, Owen approves, Leo starts and completes) |
@@ -930,7 +930,10 @@ curl -s -X POST http://localhost:8000/api/v1/temperature/ingest -H 'Content-Type
 - [ ] W.1 Users: invite a procurement officer, a warehouse operator, a QA officer, a manager and a compliance officer, and set each one's password from the Mailpit email (T.1.2–T.1.3).
 - [ ] W.2 Master data: a warehouse with an ambient and a refrigerated location (F); a category; two products, one ambient and one 2–8 °C (E).
 - [ ] W.3 Supplier: procurement creates it; QA reviews and approves it (G).
-- [ ] W.4 Purchase order: procurement creates and submits; the manager approves (H).
+- [ ] W.4 Purchase order (H):
+  1. As Grace: **Purchase orders** → **New purchase order** → fill it in from the test data → **Create**. It opens as *Draft*.
+  2. Still as Grace: press **Submit** at the top of the order → toast "Submitted for approval"; the status becomes *Pending approval*. (Until this, no one sees an Approve button.)
+  3. As Owen (role *Manager*; if you invited him as *Inventory manager*, first, as the owner: **Users & roles** → the **⋯** button on Owen's row → under *Change role* pick *Manager*; Owen then signs in again): **Approvals** in the left menu (or **Purchase orders** → the order) → **Approve** → the status becomes *Approved*.
 - [ ] W.5 Delivery: warehouse logs both lines; QA inspects *Passed* and accepts with batch details (I).
 - [ ] W.6 Release: the owner releases both batches (QA inspected them, so QA may not) (J).
 - [ ] W.7 Stock: FEFO check, issue, a small count, a large count approved by the manager, a transfer approved and completed (K, L).

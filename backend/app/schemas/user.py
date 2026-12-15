@@ -4,6 +4,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.schemas.auth import RoleRead
+from app.schemas.common import MobileNumber
 
 
 class UserCreate(BaseModel):
@@ -19,7 +20,7 @@ class UserCreate(BaseModel):
     )
     first_name: str = Field(..., min_length=1, max_length=100)
     last_name: str = Field(..., min_length=1, max_length=100)
-    phone: str | None = Field(None, max_length=32)
+    phone: MobileNumber = Field(None, max_length=32)
     role_name: str = Field(
         ..., description="Name of an existing role in your organization", examples=["QA_OFFICER"]
     )
@@ -40,7 +41,7 @@ class UserDirectoryEntry(BaseModel):
 class UserUpdate(BaseModel):
     first_name: str | None = Field(None, min_length=1, max_length=100)
     last_name: str | None = Field(None, min_length=1, max_length=100)
-    phone: str | None = Field(None, max_length=32)
+    phone: MobileNumber = Field(None, max_length=32)
 
 
 class UserRoleChange(BaseModel):

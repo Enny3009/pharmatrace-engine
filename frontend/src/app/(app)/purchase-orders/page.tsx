@@ -17,7 +17,7 @@ import { EmptyState, ErrorState, Pagination, TBody, TD, TH, THead, TR, Table, Ta
 import { api, unwrap } from "@/lib/api/client";
 import { Can } from "@/lib/auth";
 import { clean, useProducts, useSuppliers, useUrlState } from "@/lib/hooks";
-import { date, humanize, money } from "@/lib/utils";
+import { CURRENCIES, date, humanize, money } from "@/lib/utils";
 import { FilterBar, FilterSelect } from "@/components/ui/filter-bar";
 
 const DEFAULTS = { page: "1", status: "", supplier_id: "" };
@@ -96,8 +96,14 @@ function CreatePoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
               <Input id="po-exp" type="date" value={expected} onChange={(e) => setExpected(e.target.value)} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Currency" htmlFor="po-cur">
-                <Input id="po-cur" value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} required />
+              <Field required label="Currency" htmlFor="po-cur">
+                <Select id="po-cur" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                  {CURRENCIES.map(([code, name]) => (
+                    <option key={code} value={code}>
+                      {code} · {name}
+                    </option>
+                  ))}
+                </Select>
               </Field>
               <Field label="Tax" htmlFor="po-tax">
                 <Input id="po-tax" type="number" min="0" step="0.01" value={tax} onChange={(e) => setTax(e.target.value)} />
@@ -119,7 +125,12 @@ function CreatePoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
             </div>
             {lines.map((l, i) => (
               <div key={i} className="grid grid-cols-[1fr_7rem_7rem_auto] gap-2">
-                <Select aria-label={`Line ${i + 1} product`} value={l.product_id} onChange={(e) => patch(i, { product_id: e.target.value })} required>
+                <Select
+                  aria-label={`Line ${i + 1} product`}
+                  value={l.product_id}
+                  onChange={(e) => patch(i, { product_id: e.target.value })}
+                  required
+                >
                   <option value="">Product…</option>
                   {products.data?.items.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -213,22 +224,22 @@ function PurchaseOrdersView() {
       <Card>
         <CardHeader>
           <FilterBar isFiltered={isFiltered} onClear={reset}>
-          <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
-            <option value="">All statuses</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {humanize(s)}
-              </option>
-            ))}
-          </FilterSelect>
-          <FilterSelect aria-label="Supplier" value={f.supplier_id} onChange={(e) => set({ supplier_id: e.target.value })}>
-            <option value="">All suppliers</option>
-            {suppliers.data?.items.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </FilterSelect>
+            <FilterSelect aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value })}>
+              <option value="">All statuses</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {humanize(s)}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect aria-label="Supplier" value={f.supplier_id} onChange={(e) => set({ supplier_id: e.target.value })}>
+              <option value="">All suppliers</option>
+              {suppliers.data?.items.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </FilterSelect>
           </FilterBar>
         </CardHeader>
         <CardContent className="p-0">
@@ -272,7 +283,13 @@ function PurchaseOrdersView() {
                   ))}
                 </TBody>
               </Table>
-              <Pagination page={list.data.page} limit={list.data.limit} totalPages={list.data.total_pages} total={list.data.total} onPage={(p) => set({ page: String(p) })} />
+              <Pagination
+                page={list.data.page}
+                limit={list.data.limit}
+                totalPages={list.data.total_pages}
+                total={list.data.total}
+                onPage={(p) => set({ page: String(p) })}
+              />
             </>
           )}
         </CardContent>
