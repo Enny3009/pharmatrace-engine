@@ -21,7 +21,7 @@ import { PageHeader } from "@/components/app/shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form-controls";
 import { FilterBar, FilterSelect } from "@/components/ui/filter-bar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/menus";
@@ -67,11 +67,12 @@ function FefoTool() {
         <Route /> FEFO allocation
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent wide>
+        <DialogContent wide confirmDiscard={false}>
           <DialogHeader>
             <DialogTitle>First-expiry, first-out allocation</DialogTitle>
             <DialogDescription>
-              Picks released, in-date lots in order of nearest expiry. Quarantined, recalled and expired stock is never offered.
+              Shows which released, in-date lots to pick first (nearest expiry first). It is a picking plan: nothing is issued here. Issue
+              each lot with <strong>Issue stock</strong> in its row&apos;s ⋯ menu.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
@@ -132,6 +133,11 @@ function FefoTool() {
               )}
             </div>
           )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Done
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

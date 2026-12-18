@@ -11,7 +11,11 @@ export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;
 export const DialogClose = DialogPrimitive.Close;
 
-type ContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { wide?: boolean };
+type ContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+  wide?: boolean;
+  /** False for dialogs that only look things up (nothing to lose), so closing never asks to discard. */
+  confirmDiscard?: boolean;
+};
 
 /**
  * Dialog panel with an unsaved-changes guard.
@@ -32,14 +36,14 @@ export const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrim
 DialogContent.displayName = "DialogContent";
 
 const GuardedContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.Content>, ContentProps>(
-  ({ className, children, wide, onPointerDownOutside, onEscapeKeyDown, ...props }, ref) => {
+  ({ className, children, wide, confirmDiscard = true, onPointerDownOutside, onEscapeKeyDown, ...props }, ref) => {
     const [edited, setEdited] = React.useState(false);
     const [confirming, setConfirming] = React.useState(false);
     const discardRef = React.useRef<HTMLButtonElement>(null);
     const keepRef = React.useRef<HTMLButtonElement>(null);
 
     const guard = (event: { preventDefault: () => void }) => {
-      if (!edited) return;
+      if (!edited || !confirmDiscard) return;
       event.preventDefault();
       setConfirming(true);
     };

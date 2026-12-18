@@ -4,7 +4,7 @@ import * as React from "react";
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog";
 
-function Harness({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
+function Harness({ onOpenChange, confirmDiscard }: { onOpenChange: (open: boolean) => void; confirmDiscard?: boolean }) {
   const [open, setOpen] = React.useState(true);
   return (
     <Dialog
@@ -14,7 +14,7 @@ function Harness({ onOpenChange }: { onOpenChange: (open: boolean) => void }) {
         onOpenChange(o);
       }}
     >
-      <DialogContent>
+      <DialogContent confirmDiscard={confirmDiscard}>
         <DialogTitle>New product</DialogTitle>
         <DialogDescription>Form</DialogDescription>
         <input aria-label="Name" />
@@ -75,5 +75,14 @@ describe("DialogContent unsaved-changes guard", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     await userEvent.keyboard("{Escape}");
     expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+  });
+
+  it("closes a lookup-only dialog without asking, even after typing", async () => {
+    const onOpenChange = vi.fn();
+    render(<Harness onOpenChange={onOpenChange} confirmDiscard={false} />);
+    await userEvent.type(screen.getByLabelText("Name"), "500");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 });

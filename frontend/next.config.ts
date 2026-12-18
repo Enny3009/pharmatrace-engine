@@ -8,8 +8,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  // Self-contained server bundle for a small production Docker image.
-  output: "standalone",
+  // Self-contained server bundle for the small production Docker image (the Dockerfile sets
+  // NEXT_OUTPUT=standalone). Local `npm run preview` uses the regular build, which `next start` serves.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {

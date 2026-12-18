@@ -282,7 +282,7 @@ fixed bug or a rewritten step); **Not started** steps have not been done yet.
 |---|---|---|
 | Part 2 walkthrough, A.1–A.4 | Passed | |
 | A.5.1–A.5.4 | Passed | |
-| A.5.5–A.5.7 | Retest | a used link now says "already been used" as soon as it opens |
+| A.5.5–A.5.7 | Passed | by `./scripts/password_reset_checks.sh` (12 passed) |
 | B, C, D, E, F, H, I, K, P, Q, R, S, U | Passed | |
 | E.5, F.9–F.11, G.1–G.5 | Passed | |
 | J | Passed | |
@@ -294,14 +294,12 @@ fixed bug or a rewritten step); **Not started** steps have not been done yet.
 | O | Passed | |
 | T | Passed | |
 | V | Passed | |
-| W.1–W.4 | Passed | |
-| W.5–W.12 | Not started | |
+| W | Passed | |
 | X.1 | Passed | |
-| X.2–X.7 | Not started | run `./scripts/security_checks.sh` (see section X) |
-| Y.1–Y.6, Y.8, Y.10 | Passed | |
-| Y.7, Y.9 | Not started | |
+| X | Passed | `./scripts/security_checks.sh`: 18 passed |
+| Y | Passed | |
 | Z.1–Z.3 | Passed | |
-| Z.4 | Not started | |
+| Z.4 | Passed | every section passed; nothing open in the issue log |
 
 ---
 
@@ -345,6 +343,8 @@ Keep this organization: section **W** uses it.
 - [ ] A.5.2 Do the same with an email that does not exist → the **same** message (the page never reveals which emails have accounts).
 - [ ] A.5.3 Mailpit → "Reset your PharmaTrace password" → the link opens the "Choose a new password" page.
 - [ ] A.5.4 Mismatched passwords → "Passwords do not match." Under 12 characters → "Use at least 12 characters."
+**Script for A.5.5–A.5.7:** `cd ~/pharmatrace/backend && ./scripts/password_reset_checks.sh` (needs the worker and Mailpit running) checks all three and ends with "0 failed".
+
 - [ ] A.5.5 A valid new password → you are sent to sign in with "Password updated. Sign in with your new password." Sign in with it.
 - [ ] A.5.6 Open the same email link again → the page says "This reset link has already been used or has expired. Each link works once." with **Request a new link**; no password form is shown.
 - [ ] A.5.7 If another browser was signed in as this user before the reset, its next click sends it to the sign-in page (every session ends when the password changes).
@@ -934,14 +934,43 @@ curl -s -X POST http://localhost:8000/api/v1/temperature/ingest -H 'Content-Type
   1. As Grace: **Purchase orders** → **New purchase order** → fill it in from the test data → **Create**. It opens as *Draft*.
   2. Still as Grace: press **Submit** at the top of the order → toast "Submitted for approval"; the status becomes *Pending approval*. (Until this, no one sees an Approve button.)
   3. As Owen (role *Manager*; if you invited him as *Inventory manager*, first, as the owner: **Users & roles** → the **⋯** button on Owen's row → under *Change role* pick *Manager*; Owen then signs in again): **Approvals** in the left menu (or **Purchase orders** → the order) → **Approve** → the status becomes *Approved*.
-- [ ] W.5 Delivery: warehouse logs both lines; QA inspects *Passed* and accepts with batch details (I).
-- [ ] W.6 Release: the owner releases both batches (QA inspected them, so QA may not) (J).
-- [ ] W.7 Stock: FEFO check, issue, a small count, a large count approved by the manager, a transfer approved and completed (K, L).
-- [ ] W.8 Cold chain: register a sensor on the refrigerated location; send a normal and an out-of-range reading with curl; investigate, resolve and close the excursion with two different people (N).
-- [ ] W.9 Compliance: raise, assign, resolve and close an incident with two different people (O).
-- [ ] W.10 Reports: export the inventory report and open it (R).
-- [ ] W.11 Audit: **Verify hash chain**; everything above is in the trail with the right names (P).
-- [ ] W.12 Isolation: nothing from Meridian Biologics is visible anywhere in this organization, and the other way round.
+- [ ] W.5 Delivery (I). Each receipt becomes one batch, so the two products are received separately:
+  1. As Leo: **Purchase orders** → `PO-TEST-10` (*Approved*) → **Receive goods**. Warehouse *Northwind London DC*; change the receipt number to `GRN-PO-TEST-10-A`. Paracetamol: put-away `A-AMB-01`, received **1000**. Insulin: received **0** (a line left at 0 is not received now) → **Log receipt**. The app opens the new **receipt**, whose status is *Pending* (waiting for QA inspection). The **order** itself is now *Partially received* (see it under **Purchase orders**).
+  2. Still as Leo: **Purchase orders** → `PO-TEST-10` (*Partially received*; **Receive goods** is still offered because Insulin is outstanding) → **Receive goods** → only Insulin is listed. Change the receipt number to `GRN-PO-TEST-10-B`; put-away `C-REF-01`, received **200** → **Log receipt**. The order becomes *Received*.
+  3. As Nadia: **Receiving** (left menu) → `GRN-PO-TEST-10-A` → **Inspect** → result *Passed*, a short observation → **Record result**. Then **Accept** → batch `NWP-001`, lot `L-PCM-001`, expiry two years ahead, accept qty 1000 → **Accept** → "Accepted: batch created, pending release".
+  4. As Nadia: `GRN-PO-TEST-10-B` → **Inspect** *Passed* → **Record result** → **Accept** → batch `NWI-001`, lot `L-INS-001`, expiry one year ahead, accept qty 200 → **Accept**.
+  5. **Batches** now lists `NWP-001` and `NWI-001`, both *Pending* / *Unreleased*.
+- [ ] W.6 Release (J). Leo received the goods and Nadia inspected them, so neither may release; the owner does:
+  1. As the owner: **Batches** → `NWP-001` → **Release** → signature meaning *Final release*, release notes "Inspection passed, documents complete", your password → *Approved* / *Released*. The certificate card shows *Issued* after a few seconds (refresh).
+  2. The same for `NWI-001`.
+  3. (Optional check) As Nadia: open either batch → **Release** is refused because she inspected it.
+- [ ] W.7 Stock (K, L). All as Leo unless another person is named:
+  1. **Inventory** → **FEFO allocation** → product *Paracetamol 500 mg Tablets*, quantity 100 → the plan takes 100 from `NWP-001` → "Fully covered". This is only a picking plan, so there is nothing to execute: press **Done**. (Issuing happens in step 2.)
+  2. **Inventory** → the **⋯** on the `NWP-001` row → **Issue stock** → 100, purpose *Dispatch*, a reason → **Issue** → On hand 900.
+  3. The **⋯** on `NWP-001` → **Record count** → counted **895** (5 fewer) → applied at once (*Completed*), On hand 895.
+  4. The **⋯** on `NWI-001` → **Record count** → counted **180** (20 fewer) → *Pending*, "sent for second-person approval".
+  5. As Owen: **Approvals** → **Waiting on me** → the count for `NWI-001` → **Review** → a decision comment → **Approve** → On hand 180.
+  6. As Leo: the **⋯** on `NWP-001` → **Transfer…** → destination `A-AMB-02`, quantity 50 → **Request transfer** → *Pending*.
+  7. As Owen: **Transfers & counts → Transfers** → that row → **Approve** (or via **Approvals**) → *Approved*.
+  8. As Leo: the same row → **Start** → *In transit* → **Complete** → *Completed*. **Inventory** shows `NWP-001` with 845 at `A-AMB-01` and 50 at `A-AMB-02`.
+- [ ] W.8 Cold chain (N). Send the 5 °C reading in step 4 within **15 minutes** of the 12 °C one; after 15 minutes out of range the stock at `C-REF-01` (`NWI-001`) is quarantined automatically.
+  1. As Leo: **Cold chain → Sensors** → **Register sensor** → identifier `NW-SENSOR-01`, location `C-REF-01`, limits 2 to 8 °C → the device key is shown once → **Copy key** and keep it.
+  2. In a terminal, run the first curl command from the top of section W with your key (5 °C) → it prints the saved reading (with `"status":"NORMAL"`); the sensor's last reading is 5 °C.
+  3. Run the second curl command (12 °C) → **Cold chain → Excursions** shows a new *Open* excursion at `C-REF-01`.
+  4. Run the first command again (5 °C) → the location is back in range.
+  5. As Ruth: open that excursion → **Start investigation** with notes → *Investigating* → fill **Resolution / root cause** ("Door left open during unloading; 4 minutes out of range"), **Product impact** *No impact* → **Resolve** → *Resolved*.
+  6. As Nadia: the same excursion → **Close excursion** → *Closed*. (Ruth trying to close it is refused: a second person must close.)
+- [ ] W.9 Incident (O):
+  1. As Nadia: **Compliance → Incidents** → **Raise incident** → type *Inventory mismatch*, severity *Medium*, related record type *Batch*, **Related record** `NWP-001`, description "Count differed from the system by 5 tablets after the first cycle count." → raised (*Open*).
+  2. Still as Nadia: open it → **Assign** to Ruth Adeyemi with a note → *Assigned*.
+  3. As Ruth: open it → **Resolve** with a root cause and CAPA of at least 10 characters → *Resolved*.
+  4. As Nadia: **Close incident** → *Closed*. (Ruth trying to close it is refused.)
+- [ ] W.10 Reports (R): as the owner: **Reports** → *Inventory valuation* → it lists `NWP-001` and `NWI-001` → **Excel** → "Export queued" → under **Your exports** it becomes *Completed* → download it and open it in Excel; the rows match the screen.
+- [ ] W.11 Audit (P): as the owner: **Audit trail** → **Verify hash chain** → "Chain intact". The list shows the steps above with the right names (Grace created and submitted the PO, Owen approved it, Leo received, Nadia inspected, the owner released, and so on). Filter **Record type** *Batch* to see the batch history.
+- [ ] W.12 Isolation:
+  1. As the Northwind owner: **Batches** → search `INS24C` → "No batches"; **Inventory**, **Suppliers** and **Users & roles** show only Northwind data.
+  2. Sign in to Meridian Biologics 2 (`owner@meridian2.example.com`) → **Batches** → search `NWP` → nothing; **Suppliers** has no *Thames Pharma Supplies Ltd*.
+  3. Copy the address of `NWP-001`'s page (it ends in `/batches/<id>`), open it while signed in to Meridian 2 → "not found".
 
 ---
 

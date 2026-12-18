@@ -6,7 +6,7 @@
 #
 # Needs: backend (./start.sh) and frontend (npm run preview) running, curl, python3.
 # Side effects: creates one throw-away user "x6-<time>@<domain>" and deactivates it (X.6).
-# It signs in 8 times; sign-in is rate-limited to 10 a minute, so wait a minute between runs.
+# It signs in 8 times; sign-in is rate-limited to 10 a minute, so it may pause up to a minute.
 set -uo pipefail
 
 WEB="${WEB:-http://localhost:3001}"
@@ -22,10 +22,22 @@ ok() { echo "  PASS  $1"; pass=$((pass + 1)); }
 bad() { echo "  FAIL  $1"; fail=$((fail + 1)); }
 check() { if [ "$2" = "$3" ]; then ok "$1 ($2)"; else bad "$1: expected $3, got $2"; fi; }
 
-# login <email> <jar> [password]  -> HTTP status; the session lands in the cookie jar
+# login <email> <jar> [password]  -> HTTP status; the session lands in the cookie jar.
+# Sign-in is limited to 10 a minute per address (your own browser sign-ins count too), so a 429
+# is waited out (Retry-After) and tried once more instead of being reported as a failure.
 login() {
-  curl -s -o /dev/null -w '%{http_code}' -c "$2" -H 'Content-Type: application/json' \
-    -d "{\"email\":\"$1\",\"password\":\"${3:-$PASSWORD}\"}" "$WEB/api/auth/login"
+  local code wait
+  for attempt in 1 2; do
+    code="$(curl -s -o /dev/null -D "$TMP/login-headers" -w '%{http_code}' -c "$2" \
+      -H 'Content-Type: application/json' \
+      -d "{\"email\":\"$1\",\"password\":\"${3:-$PASSWORD}\"}" "$WEB/api/auth/login")"
+    [ "$code" != 429 ] || [ "$attempt" = 2 ] && break
+    wait="$(grep -i '^retry-after:' "$TMP/login-headers" | tr -dc '0-9')"
+    wait="${wait:-60}"
+    echo "        (sign-in limit reached; waiting ${wait}s before trying again)" >&2
+    sleep "$((wait + 1))"
+  done
+  echo "$code"
 }
 # status <jar> <path> [method] [json]  -> HTTP status of a proxied API call (jar is updated)
 status() {
