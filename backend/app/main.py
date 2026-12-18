@@ -107,7 +107,7 @@ async def capture_route_template(request: Request) -> None:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     log.info("app.startup", environment=settings.ENVIRONMENT)
     if settings.EXPOSE_DEBUG_TOKENS and settings.ENVIRONMENT != "development":
         raise RuntimeError("EXPOSE_DEBUG_TOKENS may only be enabled when ENVIRONMENT=development")

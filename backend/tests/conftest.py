@@ -10,7 +10,7 @@ Test harness.
 import asyncio
 import os
 import uuid
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator
 from pathlib import Path
 
 # Must happen before any `app.*` import: Settings are read at import time.
@@ -73,7 +73,7 @@ async def _recreate_database() -> None:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def migrated_database() -> Iterator[None]:
+def migrated_database() -> None:
     from alembic import command
     from alembic.config import Config
 
@@ -81,7 +81,6 @@ def migrated_database() -> Iterator[None]:
     cfg = Config(str(PROJECT_ROOT / "alembic.ini"))
     cfg.set_main_option("script_location", str(PROJECT_ROOT / "migrations"))
     command.upgrade(cfg, "head")
-    yield
 
 
 @pytest_asyncio.fixture

@@ -113,7 +113,7 @@ async def _replace_permissions(db: AsyncSession, role: Role, names: set[str]) ->
 
 @router.get("/permissions", response_model=list[PermissionRead], summary="Permission catalog")
 async def list_permissions(
-    db: AsyncSession = Depends(get_db), current_user: User = require("role.read")
+    db: AsyncSession = Depends(get_db), _current_user: User = require("role.read")
 ) -> list[Permission]:
     return list((await db.execute(select(Permission).order_by(Permission.name))).scalars())
 

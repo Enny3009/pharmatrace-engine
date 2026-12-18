@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Password reset checks A.5.5-A.5.7 of docs/FRONTEND_TEST_GUIDE.md, run against the running web
-# console and Mailpit: the emailed link sets a new password, works only once, and ends every
-# session that was open before the reset.
+# Password reset checks against the running web console and Mailpit: the emailed link sets a
+# new password, works only once, and ends every session that was open before the reset.
 #
 #   ./scripts/password_reset_checks.sh
 #   DOMAIN=meridian.example.com ./scripts/password_reset_checks.sh
@@ -68,7 +67,7 @@ if [ "$CREATED" != 201 ] || [ -z "$USER_ID" ]; then
   exit 2
 fi
 
-echo "Setup  A second browser is signed in, then a reset link is requested and emailed"
+echo "== Setup: A second browser is signed in, then a reset link is requested and emailed"
 check "Second browser signs in with the old password" "$(login "$USER_EMAIL" "$TMP/other" "$OLD_PW")" 200
 check "Second browser works before the reset" "$(status /api/backend/api/v1/auth/me "$TMP/other")" 200
 curl -s -o /dev/null -c "$TMP/anon" "$WEB/login"
@@ -94,19 +93,19 @@ else
   check "The link is usable before it is used" \
     "$(status /api/backend/api/v1/auth/reset-password/check "$TMP/anon" POST "{\"token\":\"$TOKEN\"}" && json "d['usable']")" "200True"
 
-  echo "A.5.5  A valid new password is saved and works"
+  echo "== A valid new password is saved and works"
   check "Set the new password from the link" \
     "$(status /api/backend/api/v1/auth/reset-password "$TMP/anon" POST "{\"token\":\"$TOKEN\",\"new_password\":\"$NEW_PW\"}")" 204
   check "Sign in with the new password" "$(login "$USER_EMAIL" "$TMP/new" "$NEW_PW")" 200
   check "Sign in with the old password is refused" "$(login "$USER_EMAIL" "$TMP/old" "$OLD_PW")" 401
 
-  echo "A.5.6  The same link does not work a second time"
+  echo "== The same link does not work a second time"
   check "The link is no longer usable" \
     "$(status /api/backend/api/v1/auth/reset-password/check "$TMP/anon" POST "{\"token\":\"$TOKEN\"}" && json "d['usable']")" "200False"
   code="$(status /api/backend/api/v1/auth/reset-password "$TMP/anon" POST "{\"token\":\"$TOKEN\",\"new_password\":\"A5-Third-Pass-$STAMP!\"}")"
   case "$code" in 400 | 401 | 404 | 409 | 410) ok "Using the link again is refused ($code)" ;; *) bad "Using the link again: expected a refusal, got $code" ;; esac
 
-  echo "A.5.7  Sessions opened before the reset are ended"
+  echo "== Sessions opened before the reset are ended"
   # The 15-minute access cookie may still be valid; renewal must fail, so drop it as if it expired.
   grep -v pt_access "$TMP/other" >"$TMP/other-expired"
   check "Second browser's next request once its access token expires" \
@@ -114,8 +113,8 @@ else
   if grep -q pt_refresh "$TMP/other-expired"; then bad "ended session's cookies were not cleared"; else ok "ended session's cookies were cleared (sent to sign in)"; fi
 fi
 
-status "/api/backend/api/v1/users/$USER_ID/status" "$TMP/owner" PATCH '{"is_active":false,"reason":"A.5 check finished"}' >/dev/null
-echo "Cleanup  throw-away user $USER_EMAIL deactivated"
+status "/api/backend/api/v1/users/$USER_ID/status" "$TMP/owner" PATCH '{"is_active":false,"reason":"Password reset check finished"}' >/dev/null
+echo "== Cleanup: throw-away user $USER_EMAIL deactivated"
 
 echo
 echo "$pass passed, $fail failed"

@@ -95,7 +95,9 @@ def _filters(
     batch_id: uuid.UUID | None = None,
 ) -> ReportFilters:
     if date_from and date_to and date_from > date_to:
-        raise DomainError("The start date must be on or before the end date.", code="INVALID_DATE_RANGE")
+        raise DomainError(
+            "The start date must be on or before the end date.", code="INVALID_DATE_RANGE"
+        )
     return ReportFilters(date_from, date_to, warehouse_id, product_id, supplier_id, batch_id)
 
 

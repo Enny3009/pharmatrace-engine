@@ -81,8 +81,9 @@ async def test_approval_request_notifies_deciders_not_requester(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("client")
 async def test_delivery_retries_then_dead_letters(
-    client: AsyncClient, test_auth_context: dict, monkeypatch: pytest.MonkeyPatch
+    test_auth_context: dict, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     ctx = test_auth_context
     async with TestingSessionLocal() as s:

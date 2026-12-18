@@ -103,7 +103,6 @@ async def test_atomic_stock_transfer_and_adjustment_workflow(
         loc2_id = loc2.id
         prod_id = prod.id
         batch_id = batch.id
-        inv_id = inv.id
 
     # 3. Create Transfer Request (30 units from Loc A -> Loc B)
     t_payload = {

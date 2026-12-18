@@ -35,13 +35,28 @@ dev = [
     "mypy>=1.10.0",
 ]
 
+[tool.setuptools.packages.find]
+include = ["app*"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "PT", "ARG", "PTH"]
-ignore = ["B008"]
+ignore = [
+    "B008",   # FastAPI dependencies are declared as argument defaults (Depends, Query, Body)
+    "E501",   # line length is handled by `ruff format`; the remaining long lines are messages
+    "A002",   # path parameters are named `id` to match the URL templates
+    "N818",   # exception class names map one-to-one to the API's documented error codes
+    "PT018",  # composite assertions read naturally in the API scenario tests
+    "UP046",  # pydantic generic models keep the explicit Generic[T] form
+    "UP047",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/core/config.py" = ["N802"]  # settings expose upper-case derived values like the env vars
+"app/services/notification_service.py" = ["ARG001"]  # handlers share one signature
 
 [tool.mypy]
 python_version = "3.12"

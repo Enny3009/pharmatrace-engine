@@ -69,7 +69,7 @@ class SmtpEmailProvider:
 class ConsoleEmailProvider:
     """Development fallback: logs the message instead of sending it."""
 
-    def send(self, *, to: str, subject: str, text: str, html: str | None = None) -> SentMessage:
+    def send(self, *, to: str, subject: str, text: str, html: str | None = None) -> SentMessage:  # noqa: ARG002 - same interface as the SMTP provider
         log.info("email.console", to=to, subject=subject, text=text[:500])
         return SentMessage(provider_message_id=f"console-{make_msgid()}")
 

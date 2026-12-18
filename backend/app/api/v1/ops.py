@@ -165,7 +165,7 @@ async def outbox_stats(
         )
     ).scalar_one()
     return OutboxStats(
-        by_status={status: count for status, count in rows},
+        by_status=dict(rows),
         oldest_pending_seconds=int((datetime.now(UTC) - oldest).total_seconds())
         if oldest
         else None,

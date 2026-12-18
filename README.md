@@ -1,103 +1,138 @@
-# PharmaTrace Enterprise Ledger
+# PharmaTrace
 
-PharmaTrace is a pharmaceutical supply chain and inventory ledger designed around FDA 21 CFR Part 11 and EU GMP Annex 11 data-integrity controls (electronic signatures, re-authentication, tamper-evident audit trail). Designed for biopharmaceutical manufacturers and cGMP distribution networks, this backend engine guarantees strict data integrity, handles concurrent stock allocations, and maintains an immutable cryptographic audit trail.
+[![CI](https://github.com/Enny3009/pharmatrace-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/Enny3009/pharmatrace-engine/actions/workflows/ci.yml)
 
-## Core Architecture
+PharmaTrace is a multi-tenant inventory and quality platform for pharmaceutical distributors
+and manufacturers. It covers the path from purchase order to released stock: receiving, QA
+inspection, batch release, first-expiry-first-out (FEFO) issuing, cold-chain monitoring and
+compliance incidents. It is built around the data-integrity controls of FDA 21 CFR Part 11 and
+EU GMP Annex 11: electronic signatures, separation of duties, and a tamper-evident audit trail.
 
-This platform diverges from standard CRUD applications by implementing enterprise-grade state management, transactionality, and asynchronous background processing.
+It consists of a FastAPI backend with Celery workers and a Next.js web console.
 
-* **Primary Runtime:** Python 3.12+ / FastAPI
-* **ACID Ledger:** PostgreSQL 16
-* **Concurrency & Caching:** Redis 7.2
-* **Asynchronous Workers:** Celery 5.4 / RabbitMQ 3.13
-* **WORM Storage:** MinIO (S3-compatible)
+## Features
 
-## Technical Highlights
+| Area | What it does |
+|---|---|
+| Procurement | Suppliers with QA approval; purchase orders with draft → submit → approve, partial receipts |
+| Receiving and QA | Goods receipts against orders, inspection (passed / conditional / failed), acceptance into batches |
+| Batches | Release, quarantine, lift hold, recall and reject, each signed with a password re-check and a reason |
+| Inventory | FEFO allocation, issue, transfers between locations, cycle counts, write-offs, movement history |
+| Approvals | Second-person approval for purchase orders, large count corrections and transfers, with discussion threads |
+| Cold chain | Sensor ingestion with per-device keys, manual readings, excursions with investigation and two-person closure |
+| Compliance | Incidents with assignment, root cause and CAPA; configurable rules (cold-chain tolerance, count limits, transfer blocks, expiry warnings, low stock) |
+| Audit | Hash-chained audit trail with full before/after values and an integrity check |
+| Reports | Eight operational reports, exported to CSV or Excel in the background |
+| Administration | Ten roles with fine-grained permissions, email invitations, API keys, session management |
 
-### 1. Two-Tier Concurrency Lock Engine
-Pharmaceutical inventory operations cannot tolerate race conditions. Stock issuance implements a two-tier locking mechanism to completely eliminate negative balance anomalies under high-throughput concurrent requests.
-* **Tier 1:** Distributed `SET NX EX` locks via Redis serialize incoming worker requests.
-* **Tier 2:** PostgreSQL `SELECT ... FOR UPDATE` row-level locks guarantee atomic balance deduction.
-* **Tier 3:** Optimistic concurrency counters reject stale states.
+## Design highlights
 
-### 2. FDA 21 CFR Part 11 Electronic Signatures & Cryptographic Audit Ledger (ALCOA+)
-Every critical operation requires dual-factor re-authentication. State mutations are appended to an immutable `audit_ledger`.
-* **Hash Chaining:** Each row computes an SHA-256 digest binding the snapshot payload, the user, the timestamp, and the `previous_hash`.
-* **Tamper Detection:** A dedicated integrity verification endpoint recalculates the entire chain from the organization's Genesis Hash to detect direct database manipulation.
-* **Separation of Duties (SoD):** Hardcoded RBAC constraints prevent self-approval (e.g., a user cannot approve their own inventory adjustment or purchase order).
+**Data integrity (21 CFR Part 11 / Annex 11).**
+- Critical actions (release, quarantine, recall, write-off) require an electronic signature: the user's password again, a stated meaning and a reason.
+- Every change is appended to an audit ledger. Each entry stores a SHA-256 hash of its content and of the previous entry, so any direct edit to the database breaks the chain, and the integrity check reports where.
+- Separation of duties is enforced by the server, not just hidden in the UI:
+  - whoever raises a request cannot approve it;
+  - the inspector cannot release the batch;
+  - the person who resolved an excursion or incident cannot close it.
 
-### 3. Transactional Outbox Pattern
-Domain events are guaranteed at-least-once delivery to the RabbitMQ broker without dual-write inconsistencies.
-* Events are committed to an `outbox_events` table within the same ACID PostgreSQL transaction as the primary mutation.
-* A Celery polling worker uses `SELECT ... FOR UPDATE SKIP LOCKED` to efficiently relay events to downstream subscribers.
+**Correct stock under concurrency.** Stock changes go through three layers:
+1. a Redis lock per inventory row (`SET NX` with expiry);
+2. a PostgreSQL `SELECT … FOR UPDATE`;
+3. an optimistic version column that turns a lost update into a `409`.
 
-### 4. Idempotency & Resiliency
-All mutation endpoints (`POST`, `PATCH`) enforce idempotency.
-* Requests supply an `Idempotency-Key` header.
-* Responses are cached in PostgreSQL/Redis. Duplicate requests bypass execution and return the cached `response_body` and `status_code`, preventing double-charging or duplicate inventory deduction during network retries.
+Out-of-date counts are refused instead of creating a negative balance.
 
-### 5. Automated Compliance & FEFO Operations
-* **FEFO Allocation Engine:** Queries resolve available stock dynamically sorted by nearest `expiry_date` ascending and `quantity_available` descending, bypassing quarantined or recalled lots.
-* **Cold-Chain Excursions:** IoT temperature ingestions automatically quarantine physical storage locations and trigger compliance incidents if thresholds are breached for >15 minutes or exceed a critical delta.
-* **Celery Beat Sweeps:** Scheduled background workers execute 30-day expiry sweeps, notifying QA officers of approaching deadlines.
+**Reliable side effects.**
+- Domain events are written to an outbox table in the same transaction as the change. A worker then relays them (`FOR UPDATE SKIP LOCKED`), so no event is lost or published for a rolled-back change.
+- Every mutating endpoint accepts an `Idempotency-Key`: a retried request replays the stored response instead of running twice.
 
-## Repository Layout
+**Cold chain.**
+- Readings outside a location's range open an excursion.
+- If the excursion lasts longer than the configured tolerance (15 minutes by default), the stock stored there is quarantined automatically and a compliance incident is raised.
+- A hold cannot be lifted while the location is still out of range.
+
+**Web console security.**
+- The browser never sees a token. The Next.js server keeps the session in httpOnly cookies and forwards only `/api/v1` calls to the backend.
+- Sessions renew silently and end everywhere on sign-out, deactivation or a password change.
+- Sign-in is rate-limited.
+
+## Architecture
+
+| Component | Technology |
+|---|---|
+| API | Python 3.12, FastAPI, SQLAlchemy 2 (async), Pydantic 2 |
+| Database | PostgreSQL 16 with Alembic migrations |
+| Background work | Celery 5 workers and beat on RabbitMQ 3.13; Redis 7 for locks, rate limits and caching |
+| Documents | MinIO (S3-compatible) with object lock for certificates of analysis and report exports |
+| Web console | Next.js 15 (App Router), React 19, TypeScript, TanStack Query, Tailwind CSS, typed client generated from the OpenAPI schema |
+| Observability | Structured JSON logs, Prometheus metrics, Grafana dashboard |
 
 ```
 pharmatrace/
 ├── backend/             FastAPI API, Celery workers, migrations, tests, Dockerfiles, monitoring config
-│   ├── app/             application code
-│   ├── migrations/      Alembic migrations
-│   ├── tests/           pytest suite
-│   ├── docker/          API and worker images
-│   └── observability/   Prometheus + Grafana provisioning
-├── frontend/            Next.js web console (App Router, TypeScript, typed API client)
-├── docs/                test guides: MANUAL_TEST_GUIDE.md (API) and FRONTEND_TEST_GUIDE.md (web console)
-└── docker-compose.yml   runs the whole stack (infrastructure, backend and web console)
+├── frontend/            Next.js web console
+├── .github/workflows/   CI: backend lint and tests, frontend typecheck, lint, tests and build
+└── docker-compose.yml   the whole stack: infrastructure, backend and web console
 ```
 
-## Local Development Setup
+See [backend/README.md](backend/README.md) and [frontend/README.md](frontend/README.md) for details of each part.
 
-1. **Clone and configure the environment:**
-   ```bash
-   git clone https://github.com/Enny3009/pharmatrace-engine.git pharmatrace
-   cd pharmatrace
-   cp backend/.env.example backend/.env
-   ln -s backend/.env .env          # docker compose reads its ${VARIABLES} from ./.env
-   ```
+## Getting started
 
-2. **Start everything** (Postgres, Redis, RabbitMQ, MinIO, Mailpit, API, workers, web console):
-   ```bash
-   docker compose up -d --build
-   ```
-   Web console: http://localhost:3001 · API docs: http://localhost:8000/api/v1/docs
+Requirements: Docker with Compose. For local development without containers, also Python 3.12 and Node.js 22.
 
-   **Or, for day-to-day development** (code changes apply without rebuilding images), run the
-   backend from its virtualenv and the web console with the Next.js dev server, in two terminals:
-   ```bash
-   cd backend && chmod +x start.sh && ./start.sh   # infrastructure in Docker; API, worker, beat locally
-   cd frontend && npm run dev                      # http://localhost:3001 (uses frontend/.env.local)
-   ```
-   Logs go to `backend/logs/backend.log` (every backend process, tagged `[api]`, `[worker]`,
-   `[beat]`, `[setup]`) and `frontend/logs/dev.log`. `./start.sh stop | restart | status | logs`
-   manage the backend; `./start.sh -d` starts it in the background.
+```bash
+git clone https://github.com/Enny3009/pharmatrace-engine.git pharmatrace
+cd pharmatrace
+cp backend/.env.example backend/.env
+ln -s backend/.env .env          # docker compose reads its ${VARIABLES} from ./.env
+docker compose up -d --build
+```
 
-3. **Demo data** (optional): a separate demo organization with data in every workflow state, created through the API:
-   ```bash
-   cd backend && .venv/bin/python scripts/seed_demo.py
-   ```
-   Sign in as `owner@meridian.example.com` / `PharmaDemo2026!` (logins for every role are printed at the end and listed in `docs/FRONTEND_TEST_GUIDE.md`, section 0.3).
+| Service | Address |
+|---|---|
+| Web console | http://localhost:3001 |
+| API documentation | http://localhost:8000/api/v1/docs |
+| Mailpit (outgoing email) | http://localhost:8026 |
 
-4. **Backend tests** (from `backend/`):
-   ```bash
-   cd backend
-   python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-   .venv/bin/pytest -v
-   ```
+**Demo data (optional).** This creates the organization *Meridian Biologics*, with data in every workflow state:
 
-5. **Frontend checks** (from `frontend/`):
-   ```bash
-   cd frontend
-   npm ci
-   npm run typecheck && npm run lint && npm test && npm run build
-   ```
+```bash
+cd backend && .venv/bin/python scripts/seed_demo.py
+```
+
+Every demo account uses the password `PharmaDemo2026!`:
+
+| Role | Sign-in |
+|---|---|
+| Owner | `owner@meridian.example.com` |
+| Admin | `admin@meridian.example.com` |
+| Manager | `manager@meridian.example.com` |
+| Inventory manager | `inventory@meridian.example.com` |
+| Warehouse staff | `warehouse@meridian.example.com` |
+| Procurement officer | `procurement@meridian.example.com` |
+| QA officer | `qa@meridian.example.com` |
+| Compliance officer | `compliance@meridian.example.com` |
+| Lab technician | `lab@meridian.example.com` |
+| Viewer | `auditor@meridian.example.com` |
+
+**Day-to-day development.** Code changes apply without rebuilding images. Run the infrastructure in Docker, and the backend and web console locally in two terminals:
+
+```bash
+cd backend && ./start.sh        # infrastructure in Docker; API, worker and beat locally
+cd frontend && npm run dev      # http://localhost:3001
+```
+
+## Testing
+
+| Check | Command |
+|---|---|
+| Backend tests (pytest, against a dedicated test database) | `cd backend && .venv/bin/pytest` |
+| Backend lint and formatting | `cd backend && .venv/bin/ruff check . && .venv/bin/ruff format --check .` |
+| Frontend typecheck, lint, unit tests and build | `cd frontend && npm run typecheck && npm run lint && npm test && npm run build` |
+| Security checks against a running stack | `backend/scripts/security_checks.sh` |
+| Password reset checks against a running stack | `backend/scripts/password_reset_checks.sh` |
+
+The security checks cover server-side permissions, the narrow proxy, tenant isolation, session renewal and ending, and security headers. The password reset checks follow the emailed link end to end through Mailpit.
+
+CI runs the backend and frontend checks on every pull request.
