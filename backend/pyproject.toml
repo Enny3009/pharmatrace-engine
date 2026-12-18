@@ -1,0 +1,71 @@
+[project]
+name = "pharmatrace-engine"
+version = "1.0.0"
+description = "Pharmaceutical inventory & tamper-evident audit ledger built around 21 CFR Part 11 controls"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.111.0",
+    "uvicorn[standard]>=0.30.0",
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.2.1",
+    "sqlalchemy[asyncio]>=2.0.30",
+    "asyncpg>=0.29.0",
+    "alembic>=1.13.1",
+    "redis>=5.0.4",
+    "celery[redis,rabbitmq]>=5.4.0",
+    "argon2-cffi>=23.1.0",
+    "pyjwt[crypto]>=2.8.0",
+    "structlog>=24.1.0",
+    "prometheus-client>=0.20.0",
+    "reportlab>=4.2.0",
+    "minio>=7.2.7",
+    "httpx>=0.27.0",
+    "openpyxl>=3.1.2",
+    "pydantic[email]>=2.7.0",
+    "email-validator>=2.1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+    "pytest-asyncio>=0.23.6",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.4.4",
+    "mypy>=1.10.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "PT", "ARG", "PTH"]
+ignore = [
+    "B008",   # FastAPI dependencies are declared as argument defaults (Depends, Query, Body)
+    "E501",   # line length is handled by `ruff format`; the remaining long lines are messages
+    "A002",   # path parameters are named `id` to match the URL templates
+    "N818",   # exception class names map one-to-one to the API's documented error codes
+    "PT018",  # composite assertions read naturally in the API scenario tests
+    "UP046",  # pydantic generic models keep the explicit Generic[T] form
+    "UP047",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"app/core/config.py" = ["N802"]  # settings expose upper-case derived values like the env vars
+"app/services/notification_service.py" = ["ARG001"]  # handlers share one signature
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = "test_*.py"

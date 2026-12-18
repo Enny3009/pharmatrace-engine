@@ -30,4 +30,18 @@ miniodata/
 
 # OS Artifacts
 .DS_Store
-Thumbs.db*.egg-info/
+Thumbs.db
+*.egg-info/
+
+# Celery beat local state & tooling dumps
+celerybeat-schedule*
+repopack-output.txt
+
+# Local run logs (backend/start.sh, frontend npm run dev)
+logs/
+*.log
+*.log.1
+backend/var/
+
+# temporary files left by Git Bash sed -i over \wsl$ paths
+.msys*
